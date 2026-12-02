@@ -1,0 +1,124 @@
+{
+  "brand": {
+    "title": "نگهبان هوشمند شبکه",
+    "subtitle": "پایش امنیتی بدون لاگ سرورهای لینوکس و VPN"
+  },
+  "nav": {
+    "overview": "نمای کلی فرماندهی",
+    "servers": "سرورهای تحت پایش",
+    "network": "تحلیل کیفیت شبکه",
+    "anomalies": "ناهنجاری‌های هوش مصنوعی",
+    "predictions": "پیش‌بینی ظرفیت",
+    "alerts": "هشدارهای امنیتی",
+    "assistant": "دستیار تحلیلگر هوشمند",
+    "reports": "گزارش‌ها و ممیزی",
+    "settings": "تنظیمات امنیتی",
+    "phase2Badge": "فاز ۲"
+  },
+  "topbar": {
+    "sseConnected": "جریان زنده متصل",
+    "sseReconnecting": "در حال اتصال مجدد",
+    "sseOffline": "جریان زنده قطع",
+    "switchLang": "English",
+    "logout": "خروج امن"
+  },
+  "auth": {
+    "heading": "ورود اپراتور امنیتی",
+    "subheading": "احراز هویت Argon2id و نشست امن کوکی HttpOnly",
+    "username": "نام کاربری",
+    "password": "گذرواژه",
+    "signIn": "ورود به سامانه",
+    "signingIn": "در حال بررسی...",
+    "zeroLogNotice": "معماری حریم خصوصی Zero-Log: هیچ آدرس IP کاربران VPN، درخواست DNS یا محتوای بسته‌ها هرگز جمع‌آوری نمی‌شود."
+  },
+  "overview": {
+    "title": "مرکز فرماندهی تله‌متری زیرساخت",
+    "subtitle": "پایش آنی و کم‌دسترسی سلامت نودها و وضعیت تجمیعی شبکه",
+    "totalNodes": "کل سرورهای ثبت‌شده",
+    "onlineNodes": "سرورهای آنلاین",
+    "activeSessions": "مجموع سوکت‌های ESTABLISHED",
+    "liveThroughput": "پهنای باند لحظه‌ای ناوگان",
+    "liveStreamTitle": "جریان زنده تله‌متری (SSE)",
+    "waitingEvents": "در انتظار دریافت داده‌های امضاشده HMAC از ایجنت‌ها...",
+    "fleetHealth": "ماتریس وضعیت سرورها",
+    "viewDetails": "مشاهده جزئیات"
+  },
+  "servers": {
+    "title": "سرورهای لینوکس و VPN تحت پایش",
+    "subtitle": "احراز هویت مستقل ایجنت با HMAC-SHA256 و نام مستعار ناشناس برای هوش مصنوعی",
+    "registerBtn": "ثبت سرور جدید",
+    "rotateSecret": "چرخش کلید",
+    "inspect": "نمودارها",
+    "colNode": "سرور / شناسه",
+    "colAlias": "نام مستعار LLM",
+    "colStack": "پشته VPN",
+    "colRegion": "منطقه",
+    "colStatus": "وضعیت",
+    "colLastSeen": "آخرین دریافت داده",
+    "colActions": "عملیات",
+    "empty": "هنوز سروری ثبت نشده است. اولین نود را ثبت کنید یا شبیه‌ساز توسعه را اجرا نمایید.",
+    "syntheticBadge": "توسعه / شبیه‌سازی",
+    "modalTitle": "ثبت سرور جدید در سامانه",
+    "displayName": "نام نمایشی",
+    "slug": "شناسه یکتا (Slug)",
+    "endpointHost": "آدرس IP یا دامنه سرور",
+    "region": "کد منطقه",
+    "vpnType": "نوع سرویس VPN / لینوکس",
+    "allowedServices": "سرویس‌های مجاز Systemd (جداشده با ویرگول)",
+    "intervalSec": "بازه نمونه‌برداری (ثانیه)",
+    "cancel": "انصراف",
+    "create": "ثبت سرور و تولید توکن",
+    "vaultTitle": "توکن یک‌بارمصرف ایجنت پایشگر",
+    "vaultWarning": "این توکن را هم‌اکنون کپی کنید. کلید با SHA-256 و AES-256-GCM رمزنگاری شده و هرگز به صورت متن ساده ذخیره نمی‌شود.",
+    "copyToken": "کپی توکن",
+    "copied": "کپی شد",
+    "envSnippetLabel": "فایل /etc/ainguard/agent.env (مجوز 0600)",
+    "closeVault": "توکن را ذخیره کردم"
+  },
+  "details": {
+    "backToServers": "بازگشت به فهرست سرورها",
+    "bucketLabel": "بازه تجمیع",
+    "cpuRamChart": "مصرف پردازنده و حافظه (%)",
+    "bandwidthChart": "گذردهی ترافیک شبکه (دریافت / ارسال)",
+    "socketsChart": "وضعیت تجمیعی سوکت‌ها (بدون ثبت IP)",
+    "qualityChart": "تأخیر اتصال TCP و درصد اتلاف بسته",
+    "noMetrics": "هنوز داده‌ای در بازه زمانی انتخاب‌شده ثبت نشده است.",
+    "allowedUnits": "وضعیت سرویس‌های مجاز Systemd",
+    "noUnits": "سرویسی تعریف نشده است",
+    "cpu": "پردازنده %",
+    "ram": "حافظه %",
+    "rx": "دریافت (RX)",
+    "tx": "ارسال (TX)",
+    "established": "ESTABLISHED",
+    "synRecv": "SYN_RECV",
+    "latencyMs": "تأخیر TCP (میلی‌ثانیه)",
+    "lossPct": "اتلاف بسته (%)"
+  },
+  "network": {
+    "title": "تحلیل کیفیت شبکه و توزیع سوکت‌ها",
+    "subtitle": "بررسی تأخیر TCP، اتلاف بسته و وضعیت SYN_RECV در سطح ناوگان",
+    "selectNode": "انتخاب سرور"
+  },
+  "settings": {
+    "title": "تنظیمات اپراتور و امنیت نشست",
+    "subtitle": "کنترل دسترسی مبتنی بر نقش (RBAC)، زبان و تقویم شمسی/میلادی",
+    "profileCard": "اطلاعات اپراتور متصل",
+    "role": "نقش امنیتی",
+    "email": "رایانامه",
+    "calendarPreview": "قالب نمایش زمان (شمسی جلالی)",
+    "securityInvariants": "الزامات امنیتی فعال سامانه",
+    "invCookies": "کوکی‌های امن HttpOnly و SameSite=Strict (عدم ذخیره توکن در localStorage)",
+    "invCsrf": "محافظت کامل X-CSRF-Token در تمامی درخواست‌های تغییر وضعیت",
+    "invZeroLog": "حریم خصوصی کامل VPN: ثبت صرفاً شمارش تجمیعی سوکت‌ها بدون IP کاربران"
+  },
+  "phase2": {
+    "scheduled": "آماده اتصال در فاز ۲ (موتور یادگیری ماشین و هشدار)",
+    "description": "جداول پایگاه داده و TimescaleDB ایجاد شده‌اند. کارگر غیرهمزمان Isolation Forest، موتور جلوگیری از طوفان هشدار و دستیار هوش مصنوعی ناشناس‌ساز در گام بعدی به این بخش متصل می‌شوند."
+  },
+  "status": {
+    "online": "آنلاین",
+    "provisioning": "در انتظار ایجنت",
+    "degraded": "اختلال جزئی",
+    "offline": "آفلاین"
+  }
+}

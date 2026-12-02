@@ -1,0 +1,176 @@
+import { Activity, ArrowUpRight, Cpu, Radio, Server, Wifi } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+
+import { TelemetryAreaChart } from "../components/charts/TelemetryAreaChart";
+import { LuxuryCard } from "../components/ui/LuxuryCard";
+import { StatusBadge, SyntheticNodeBadge } from "../components/ui/StatusBadge";
+import { useLiveTelemetry } from "../hooks/useLiveTelemetry";
+import { useServersList } from "../hooks/useServers";
+import { formatBandwidthBps, formatTimestamp } from "../i18n/formatters";
+import type { SupportedLocale } from "../lib/types";
+
+export function OverviewPage() {
+  const { t, i18n } = useTranslation();
+  const locale: SupportedLocale = i18n.language === "fa" ? "fa" : "en";
+  const { data: servers = [] } = useServersList();
+  const { recentEvents, latestByServer } = useLiveTelemetry();
+
+  const onlineCount = servers.filter((s) => s.status === "online").length;
+  const latestList = Object.values(latestByServer);
+  const totalEstablished = latestList.reduce((acc, item) => acc + item.sock_established, 0);
+  const totalThroughput = latestList.reduce(
+    (acc, item) => acc + item.net_rx_bps + item.net_tx_bps,
+    0,
+  );
+
+  const liveChartPoints = [...recentEvents]
+    .reverse()
+    .map((ev) => ({
+      ts: ev.ts,
+      cpu_pct: ev.cpu_pct,
+      ram_pct: ev.ram_pct,
+    }));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-bold text-slate-100">{t("overview.title")}</h1>
+        <p className="mt-1 text-xs text-slate-400">{t("overview.subtitle")}</p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <LuxuryCard>
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-medium">{t("overview.totalNodes")}</span>
+            <Server className="h-4 w-4 text-gold-400" />
+          </div>
+          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-slate-100">
+            {servers.length}
+          </p>
+        </LuxuryCard>
+
+        <LuxuryCard>
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-medium">{t("overview.onlineNodes")}</span>
+            <Wifi className="h-4 w-4 text-cyber-emerald" />
+          </div>
+          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-emerald-300">
+            {onlineCount} / {servers.length}
+          </p>
+        </LuxuryCard>
+
+        <LuxuryCard>
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-medium">{t("overview.activeSessions")}</span>
+            <Activity className="h-4 w-4 text-cyber-cyan" />
+          </div>
+          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-sky-300">
+            {totalEstablished}
+          </p>
+        </LuxuryCard>
+
+        <LuxuryCard>
+          <div className="flex items-center justify-between text-slate-400">
+            <span className="text-xs font-medium">{t("overview.liveThroughput")}</span>
+            <Cpu className="h-4 w-4 text-gold-400" />
+          </div>
+          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-gold-400">
+            {formatBandwidthBps(totalThroughput)}
+          </p>
+        </LuxuryCard>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <TelemetryAreaChart
+            title={t("details.cpuRamChart")}
+            data={liveChartPoints}
+            timeKey="ts"
+            emptyMessage={t("overview.waitingEvents")}
+            series={[
+              { dataKey: "cpu_pct", label: t("details.cpu"), color: "#E2B96B" },
+              { dataKey: "ram_pct", label: t("details.ram"), color: "#38BDF8" },
+            ]}
+          />
+        </div>
+
+        <LuxuryCard className="flex flex-col">
+          <div className="mb-3 flex items-center gap-2">
+            <Radio className="h-4 w-4 text-cyber-emerald" />
+            <h3 className="text-sm font-semibold text-slate-100">
+              {t("overview.liveStreamTitle")}
+            </h3>
+          </div>
+
+          {recentEvents.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center py-12 text-center text-xs text-slate-500">
+              {t("overview.waitingEvents")}
+            </div>
+          ) : (
+            <div className="max-h-60 space-y-2 overflow-y-auto pe-1">
+              {recentEvents.slice(0, 8).map((ev, idx) => (
+                <div
+                  key={`${ev.server_id}-${ev.ts}-${idx}`}
+                  className="flex items-center justify-between rounded-xl border border-white/[0.05] bg-obsidian-950/70 px-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p dir="ltr" className="truncate font-mono font-medium text-slate-200">
+                      {ev.slug}
+                    </p>
+                    <p className="font-mono text-[10px] text-slate-500">
+                      {formatTimestamp(ev.ts, locale, "shortTime")}
+                    </p>
+                  </div>
+                  <div dir="ltr" className="text-end font-mono text-[11px] tabular-nums">
+                    <span className="text-gold-400">CPU {ev.cpu_pct.toFixed(1)}%</span>
+                    <span className="mx-1.5 text-slate-600">|</span>
+                    <span className="text-sky-300">EST {ev.sock_established}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </LuxuryCard>
+      </div>
+
+      <LuxuryCard>
+        <h3 className="mb-4 text-sm font-semibold text-slate-100">{t("overview.fleetHealth")}</h3>
+        {servers.length === 0 ? (
+          <p className="text-xs text-slate-400">{t("servers.empty")}</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {servers.map((srv) => (
+              <div
+                key={srv.id}
+                className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-obsidian-950/75 p-4"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-semibold text-slate-100">
+                      {srv.display_name}
+                    </span>
+                    <SyntheticNodeBadge slug={srv.slug} />
+                  </div>
+                  <p dir="ltr" className="font-mono text-xs text-slate-400">
+                    {srv.slug} · {srv.opaque_alias}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-2">
+                  <StatusBadge status={srv.status} />
+                  <Link
+                    to={`/servers/${srv.id}`}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-gold-400 hover:underline"
+                  >
+                    {t("overview.viewDetails")}
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </LuxuryCard>
+    </div>
+  );
+}

@@ -1,0 +1,124 @@
+{
+  "brand": {
+    "title": "AI Network Guardian",
+    "subtitle": "Zero-Log VPN & Linux Security Telemetry"
+  },
+  "nav": {
+    "overview": "Command Overview",
+    "servers": "Monitored Nodes",
+    "network": "Network Analytics",
+    "anomalies": "ML Anomalies",
+    "predictions": "Capacity Forecast",
+    "alerts": "Incident Alerts",
+    "assistant": "AI Security Analyst",
+    "reports": "Audit & Reports",
+    "settings": "Security Settings",
+    "phase2Badge": "Phase 2"
+  },
+  "topbar": {
+    "sseConnected": "Live Stream Active",
+    "sseReconnecting": "Reconnecting Stream",
+    "sseOffline": "Stream Offline",
+    "switchLang": "فارسی",
+    "logout": "Sign Out"
+  },
+  "auth": {
+    "heading": "Operator Authentication",
+    "subheading": "Hardened Argon2id & HttpOnly Cookie Session",
+    "username": "Username",
+    "password": "Password",
+    "signIn": "Authenticate",
+    "signingIn": "Verifying...",
+    "zeroLogNotice": "Strict Zero-Log Architecture: No VPN client source IPs, DNS queries, or payloads are ever collected."
+  },
+  "overview": {
+    "title": "Infrastructure Telemetry Command",
+    "subtitle": "Real-time unprivileged node telemetry & aggregate VPN health",
+    "totalNodes": "Registered Nodes",
+    "onlineNodes": "Online Nodes",
+    "activeSessions": "Aggregate Established Sockets",
+    "liveThroughput": "Aggregate Live Throughput",
+    "liveStreamTitle": "Live SSE Telemetry Feed",
+    "waitingEvents": "Listening for live agent HMAC ingestions...",
+    "fleetHealth": "Node Status Matrix",
+    "viewDetails": "Inspect Telemetry"
+  },
+  "servers": {
+    "title": "Monitored VPN & Linux Nodes",
+    "subtitle": "Per-agent SHA-256 HMAC authentication & opaque LLM aliases",
+    "registerBtn": "Register Node",
+    "rotateSecret": "Rotate Secret",
+    "inspect": "Metrics",
+    "colNode": "Node / Slug",
+    "colAlias": "LLM Alias",
+    "colStack": "VPN Stack",
+    "colRegion": "Region",
+    "colStatus": "Status",
+    "colLastSeen": "Last Telemetry",
+    "colActions": "Actions",
+    "empty": "No servers registered yet. Provision your first node or run the synthetic simulator.",
+    "syntheticBadge": "DEV / SYNTHETIC",
+    "modalTitle": "Provision Monitored Node",
+    "displayName": "Display Name",
+    "slug": "Unique Slug",
+    "endpointHost": "Endpoint IP / FQDN",
+    "region": "Region Code",
+    "vpnType": "VPN / Node Stack",
+    "allowedServices": "Allowlisted Systemd Units (comma-separated)",
+    "intervalSec": "Interval (sec)",
+    "cancel": "Cancel",
+    "create": "Provision & Generate Secret",
+    "vaultTitle": "One-Time Agent Provisioning Secret",
+    "vaultWarning": "Copy this token now. It is hashed with SHA-256 + AES-256-GCM and NEVER stored in plaintext.",
+    "copyToken": "Copy Token",
+    "copied": "Copied",
+    "envSnippetLabel": "/etc/ainguard/agent.env (chmod 0600)",
+    "closeVault": "I Have Saved the Token"
+  },
+  "details": {
+    "backToServers": "Back to Nodes",
+    "bucketLabel": "Resolution",
+    "cpuRamChart": "CPU & Memory Utilization (%)",
+    "bandwidthChart": "Network Throughput (RX / TX)",
+    "socketsChart": "Zero-Log Aggregate Socket States",
+    "qualityChart": "TCP Handshake Latency & Packet Loss",
+    "noMetrics": "No TimescaleDB buckets in selected window yet.",
+    "allowedUnits": "Allowlisted Systemd Units",
+    "noUnits": "No systemd units configured",
+    "cpu": "CPU %",
+    "ram": "RAM %",
+    "rx": "RX Throughput",
+    "tx": "TX Throughput",
+    "established": "ESTABLISHED",
+    "synRecv": "SYN_RECV",
+    "latencyMs": "TCP Latency (ms)",
+    "lossPct": "Packet Loss (%)"
+  },
+  "network": {
+    "title": "Fleet Network Quality & Socket Analytics",
+    "subtitle": "Aggregate TCP handshake RTT, packet loss, and SYN_RECV posture across nodes",
+    "selectNode": "Inspected Node"
+  },
+  "settings": {
+    "title": "Operator & Security Preferences",
+    "subtitle": "Session posture, RBAC permissions, and localization",
+    "profileCard": "Authenticated Operator",
+    "role": "RBAC Role",
+    "email": "Email",
+    "calendarPreview": "Active Timestamp Format",
+    "securityInvariants": "Active Tier-0 Security Invariants",
+    "invCookies": "HttpOnly + SameSite=Strict JWT Cookies (Zero localStorage tokens)",
+    "invCsrf": "Double-Submit X-CSRF-Token Guard on State Mutations",
+    "invZeroLog": "Zero-Log VPN Privacy: Aggregate socket counts only; zero client IPs"
+  },
+  "phase2": {
+    "scheduled": "Scheduled for Phase 2 Activation",
+    "description": "Database tables and TimescaleDB schemas are provisioned. The Async Isolation Forest ML Worker, Alert Deduplication Engine, and Anonymized Gemini Assistant connect to this view in the next milestone."
+  },
+  "status": {
+    "online": "Online",
+    "provisioning": "Provisioning",
+    "degraded": "Degraded",
+    "offline": "Offline"
+  }
+}
