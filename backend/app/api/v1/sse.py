@@ -1,4 +1,5 @@
 import asyncio
+import json
 from collections.abc import AsyncGenerator
 
 from fastapi import APIRouter, Depends, Request
@@ -31,7 +32,15 @@ async def stream_live_events(
                     break
                 msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=5.0)
                 if msg and msg.get("data"):
-                    yield f"event: telemetry\ndata: {msg['data']}\n\n"
+                    raw_data = str(msg["data"])
+                    sse_event = "telemetry"
+                    try:
+                        parsed = json.loads(raw_data)
+                        if str(parsed.get("event", "")).startswith("alert."):
+                            sse_event = "alert"
+                    except ValueError:
+                        pass
+                    yield f"event: {sse_event}\ndata: {raw_data}\n\n"
                 else:
                     yield ": keepalive\n\n"
                 await asyncio.sleep(0.05)

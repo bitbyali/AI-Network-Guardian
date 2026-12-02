@@ -46,6 +46,14 @@ class Settings(BaseSettings):
 
     REDIS_SSE_CHANNEL: str = "ainguard:events:live"
     REDIS_ML_QUEUE: str = "ainguard:queue:ml_scoring"
+    REDIS_ML_TRAIN_QUEUE: str = "ainguard:queue:ml_training"
+
+    ML_ARTIFACTS_DIR: str = str(REPO_ROOT / "ml" / "artifacts")
+    ML_COLDSTART_MIN_SAMPLES: int = 15
+    ML_MIN_TRAIN_SAMPLES: int = 60
+    ML_ROLLING_WINDOW_SIZE: int = 120
+    ML_TRAIN_LOCK_TTL_SECONDS: int = 120
+    ALERT_COOLDOWN_SECONDS: int = 600
 
     @field_validator("AGENT_KEY_PEPPER")
     @classmethod

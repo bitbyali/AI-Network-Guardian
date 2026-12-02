@@ -48,20 +48,55 @@ services:
 
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: ainguard-backend
     restart: unless-stopped
     profiles: ["app"]
     env_file:
       - .env
     environment:
+      PYTHONPATH: /app:/app/backend
+      ML_ARTIFACTS_DIR: /app/ml/artifacts
       POSTGRES_HOST: timescaledb
       REDIS_HOST: redis
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-ainguard}:${POSTGRES_PASSWORD}@timescaledb:5432/${POSTGRES_DB:-ainguard}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - ml_artifacts_data:/app/ml/artifacts
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ainguard_internal
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: ainguard-ml-worker
+    restart: unless-stopped
+    profiles: ["app"]
+    command: ["python", "-m", "app.worker.ml_worker"]
+    env_file:
+      - .env
+    environment:
+      PYTHONPATH: /app:/app/backend
+      ML_ARTIFACTS_DIR: /app/ml/artifacts
+      POSTGRES_HOST: timescaledb
+      REDIS_HOST: redis
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-ainguard}:${POSTGRES_PASSWORD}@timescaledb:5432/${POSTGRES_DB:-ainguard}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+    volumes:
+      - ml_artifacts_data:/app/ml/artifacts
     depends_on:
       timescaledb:
         condition: service_healthy
@@ -81,3 +116,4 @@ networks:
 volumes:
   timescaledb_data:
   redis_data:
+  ml_artifacts_data:
