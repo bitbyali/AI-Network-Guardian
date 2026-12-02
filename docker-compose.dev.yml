@@ -1,0 +1,18 @@
+# ==============================================================================
+# Local Host Development Override
+# Usage (for running host-side pytest / local uvicorn against containerized DB/Redis):
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d timescaledb redis
+# Binds strictly to 127.0.0.1 loopback — NEVER 0.0.0.0.
+# ==============================================================================
+services:
+  timescaledb:
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    networks:
+      - edge_internal
+
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    networks:
+      - edge_internal
