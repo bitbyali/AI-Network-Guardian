@@ -1,0 +1,35 @@
+[Unit]
+Description=AI Network Guardian — Least-Privilege Zero-Log Monitoring Agent
+Documentation=https://github.com/ainguard/ai-network-guardian
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ainguard-agent
+Group=ainguard-agent
+EnvironmentFile=/etc/ainguard/agent.env
+ExecStart=/opt/ainguard-agent/venv/bin/ainguard-agent --env-file /etc/ainguard/agent.env
+Restart=always
+RestartSec=5
+
+# --- Tier-0 Systemd Sandboxing & Least-Privilege Hardening ---
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHostname=true
+ProtectClock=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+MemoryMax=128M
+
+[Install]
+WantedBy=multi-user.target
