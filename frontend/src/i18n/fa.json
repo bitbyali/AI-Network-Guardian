@@ -12,8 +12,7 @@
     "alerts": "هشدارهای امنیتی",
     "assistant": "دستیار تحلیلگر هوشمند",
     "reports": "گزارش‌ها و ممیزی",
-    "settings": "تنظیمات امنیتی",
-    "phase2Badge": "فاز ۲"
+    "settings": "تنظیمات امنیتی"
   },
   "topbar": {
     "sseConnected": "جریان زنده متصل",
@@ -99,6 +98,99 @@
     "subtitle": "بررسی تأخیر TCP، اتلاف بسته و وضعیت SYN_RECV در سطح ناوگان",
     "selectNode": "انتخاب سرور"
   },
+  "anomalies": {
+    "title": "تشخیص توضیح‌پذیر ناهنجاری با یادگیری ماشین",
+    "subtitle": "تشخیص آماری Cold-Start (MAD) و مدل Isolation Forest با بررسی یکپارچگی SHA-256",
+    "detectorMode": "تشخیص‌دهنده فعال",
+    "modeColdStart": "آماری اولیه (Median/MAD)",
+    "modeIsolationForest": "جنگل ایزوله (Isolation Forest)",
+    "samplesProgress": "نمونه‌های خط پایه",
+    "trainBtn": "آموزش مدل Isolation Forest",
+    "trainingQueued": "درخواست آموزش مدل در صف کارگر غیرهمزمان ثبت شد.",
+    "checksumLabel": "چک‌سام SHA-256 تأییدشده",
+    "allNodes": "همه سرورها",
+    "allSeverities": "همه سطوح اهمیت",
+    "empty": "ناهنجاری‌ای در بازه و فیلتر انتخاب‌شده یافت نشد.",
+    "score": "امتیاز",
+    "attributionTitle": "سهم اثرگذاری ویژگی‌ها و انحراف از خط پایه",
+    "observed": "مقدار مشاهده‌شده",
+    "baseline": "میانه خط پایه"
+  },
+  "alerts": {
+    "title": "مدیریت هشدارها و رخدادهای امنیتی",
+    "subtitle": "ادغام خودکار هشدارهای تکراری، پنجره آرام‌سازی (Cooldown) و دریافت زنده SSE",
+    "filterAll": "همه وضعیت‌ها",
+    "open": "باز",
+    "acknowledged": "بررسی‌شده",
+    "resolved": "برطرف‌شده",
+    "occurrences": "تعداد تکرار",
+    "ackBtn": "تأیید بررسی",
+    "resolveBtn": "بستن رخداد",
+    "empty": "هیچ رخداد فعالی وجود ندارد. تمامی سرورها در وضعیت پایدار هستند."
+  },
+  "predictions": {
+    "title": "پیش‌بینی ظرفیت و زمان اشباع منابع",
+    "subtitle": "پیش‌بینی روند خطی هموارشده (EWMA) برای حافظه، دیسک، پهنای باند و اتلاف بسته",
+    "horizon": "افق پیش‌بینی",
+    "insufficientTitle": "در حال تکمیل تاریخچه پایه",
+    "insufficientDesc": "برای محاسبه شیب روند حداقل ۶ بازه یک‌دقیقه‌ای در TimescaleDB مورد نیاز است.",
+    "current": "مقدار فعلی",
+    "projected": "مقدار پیش‌بینی‌شده",
+    "etaCeiling": "زمان تا اشباع ۹۰٪",
+    "noSaturation": "اشباع پیش‌بینی نمی‌شود",
+    "trend_rising": "صعودی",
+    "trend_stable": "پایدار",
+    "trend_falling": "نزولی",
+    "forecastChart": "مسیر تاریخی و پیش‌بینی‌شده مصرف منابع (%)"
+  },
+  "assistant": {
+    "title": "دستیار تحلیلگر امنیتی هوش مصنوعی",
+    "subtitle": "حذف کامل IP و نام دامنه واقعی سرور و جایگزینی با شناسه ناشناس پیش از ارسال به LLM",
+    "focusLabel": "محور تحلیل",
+    "focus_root_cause": "ریشه‌یابی فنی رخداد",
+    "focus_mitigation": "راهکارهای ایمن و غیرمخرب",
+    "focus_capacity": "ارزیابی ظرفیت و مقیاس‌پذیری",
+    "focus_executive_summary": "خلاصه مدیریتی وضعیت",
+    "runBtn": "اجرای تحلیل هوشمند",
+    "running": "در حال تحلیل...",
+    "providerGemini": "موتور فعال: Google Gemini API",
+    "providerFallback": "موتور فعال: تحلیلگر قانون‌مند محلی (بدون نیاز به کلید API)",
+    "aliasBadge": "شناسه ناشناس OPSEC",
+    "summaryTitle": "جمع‌بندی ارزیابی امنیتی",
+    "causesTitle": "علل احتمالی فنی",
+    "recsTitle": "توصیه‌های عملیاتی ایمن (بدون تغییرات مخرب)"
+  },
+  "reports": {
+    "title": "گزارش‌های بدون لاگ و زنجیره ممیزی تغییرناپذیر",
+    "subtitle": "خروجی امن CSV/JSON (محافظت‌شده در برابر تزریق فرمول) و لاگ ممیزی PostgreSQL",
+    "exportAlertsCsv": "خروجی هشدارها (CSV)",
+    "exportAnomaliesJson": "خروجی ناهنجاری‌ها (JSON)",
+    "exportServersCsv": "خروجی سرورها (CSV)",
+    "openIncidents": "هشدارهای باز",
+    "criticalIncidents": "رخدادهای بحرانی باز",
+    "anomalies24h": "ناهنجاری‌ها (۲۴ ساعت)",
+    "reasonBreakdown": "توزیع کدهای علت ناهنجاری (۲۴ ساعت اخیر)",
+    "auditTitle": "جدول ممیزی امنیتی تغییرناپذیر (Immutable Audit Log)",
+    "colTime": "زمان ثبت",
+    "colAction": "عملیات",
+    "colRole": "نقش",
+    "colTarget": "هدف"
+  },
+  "reasons": {
+    "CPU_SPIKE": "جهش شدید مصرف پردازنده",
+    "LOAD_SURGE": "افزایش بار سیستم (Load)",
+    "MEMORY_PRESSURE": "فشار حافظه رم",
+    "DISK_NEAR_CAPACITY": "نزدیک شدن دیسک به سقف ظرفیت",
+    "TRAFFIC_VOLUME_ANOMALY": "ناهنجاری حجم ترافیک شبکه",
+    "INTERFACE_DROP_SPIKE": "افزایش حذف بسته در کارت شبکه",
+    "SESSION_COUNT_ANOMALY": "انحراف شمارش نشست‌ها",
+    "SYN_RECV_SURGE": "جهش سوکت‌های نیمه‌باز SYN_RECV",
+    "LATENCY_DEGRADATION": "افت کیفیت و افزایش تأخیر TCP",
+    "JITTER_INSTABILITY": "نوسان شدید جیتر شبکه",
+    "PACKET_LOSS_SPIKE": "جهش اتلاف بسته (Packet Loss)",
+    "DNS_SLOW_RESOLUTION": "کندی پاسخگویی DNS",
+    "MULTI_METRIC_OUTLIER": "رفتار غیرعادی چندمتغیره"
+  },
   "settings": {
     "title": "تنظیمات اپراتور و امنیت نشست",
     "subtitle": "کنترل دسترسی مبتنی بر نقش (RBAC)، زبان و تقویم شمسی/میلادی",
@@ -110,10 +202,6 @@
     "invCookies": "کوکی‌های امن HttpOnly و SameSite=Strict (عدم ذخیره توکن در localStorage)",
     "invCsrf": "محافظت کامل X-CSRF-Token در تمامی درخواست‌های تغییر وضعیت",
     "invZeroLog": "حریم خصوصی کامل VPN: ثبت صرفاً شمارش تجمیعی سوکت‌ها بدون IP کاربران"
-  },
-  "phase2": {
-    "scheduled": "آماده اتصال در فاز ۲ (موتور یادگیری ماشین و هشدار)",
-    "description": "جداول پایگاه داده و TimescaleDB ایجاد شده‌اند. کارگر غیرهمزمان Isolation Forest، موتور جلوگیری از طوفان هشدار و دستیار هوش مصنوعی ناشناس‌ساز در گام بعدی به این بخش متصل می‌شوند."
   },
   "status": {
     "online": "آنلاین",

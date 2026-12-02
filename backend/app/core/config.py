@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     ML_TRAIN_LOCK_TTL_SECONDS: int = 120
     ALERT_COOLDOWN_SECONDS: int = 600
 
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_TIMEOUT_SECONDS: float = 15.0
+    ASSISTANT_RATE_LIMIT_REQUESTS: int = 10
+    ASSISTANT_RATE_LIMIT_WINDOW_SECONDS: int = 60
+    REPORT_EXPORT_MAX_ROWS: int = 5000
+
     @field_validator("AGENT_KEY_PEPPER")
     @classmethod
     def validate_pepper_hex(cls, value: str) -> str:

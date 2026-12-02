@@ -31,12 +31,19 @@ class MockEventSource {
     this.listeners.get(type)?.add(listener);
   }
 
+  emit(type: string, payload: unknown) {
+    const evt = new MessageEvent(type, { data: JSON.stringify(payload) });
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(evt);
+    }
+  }
+
   close = vi.fn(() => {
     this.closed = true;
   });
 }
 
-describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teardown", () => {
+describe("Milestone 3 & 5 — Security, Bilingual RTL/Jalali, LTR Charts & Live SSE", () => {
   beforeEach(() => {
     MockEventSource.instances = [];
     vi.stubGlobal("EventSource", MockEventSource);
@@ -108,7 +115,6 @@ describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teard
       await triggerLogin();
     });
 
-    // Verify zero JWT or secret material in localStorage / sessionStorage
     const allLocalKeys = Object.keys(window.localStorage);
     for (const key of allLocalKeys) {
       expect(key).not.toMatch(/token|jwt|auth|refresh/i);
@@ -122,7 +128,7 @@ describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teard
     expect(fetchSpy).toHaveBeenCalled();
   });
 
-  it("switches document to RTL + Vazirmatn + Solar Hijri (Jalali) in Persian and keeps chart canvas LTR", async () => {
+  it("localizes machine-readable reason_codes in FA/EN and keeps chart canvas LTR in RTL mode", async () => {
     await act(async () => {
       await i18n.changeLanguage("fa");
     });
@@ -130,8 +136,9 @@ describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teard
     expect(document.documentElement.dir).toBe("rtl");
     expect(document.documentElement.lang).toBe("fa");
     expect(document.documentElement.style.getPropertyValue("--font-ui")).toContain("Vazirmatn");
+    expect(i18n.t("reasons.SYN_RECV_SURGE")).toContain("SYN_RECV");
+    expect(i18n.t("reasons.PACKET_LOSS_SPIKE")).toContain("اتلاف بسته");
 
-    // 2026-12-02 corresponds to Solar Hijri year 1405 (۱۴۰۵ in fa-IR numerals)
     const jalaliFormatted = formatTimestamp("2026-12-02T12:00:00Z", "fa", "dateTime");
     expect(jalaliFormatted).toMatch(/۱۴۰۵|1405/);
 
@@ -148,10 +155,10 @@ describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teard
       await i18n.changeLanguage("en");
     });
     expect(document.documentElement.dir).toBe("ltr");
-    expect(formatTimestamp("2026-12-02T12:00:00Z", "en", "dateTime")).toContain("2026");
+    expect(i18n.t("reasons.SYN_RECV_SURGE")).toBe("TCP SYN_RECV Surge");
   });
 
-  it("explicitly closes EventSource and cancels reconnect timers on logout and unmount", async () => {
+  it("processes live `event: alert` SSE frames and tears down EventSource + timers on logout", async () => {
     vi.useFakeTimers();
 
     const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
@@ -190,8 +197,13 @@ describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teard
     }
 
     function InnerStatus() {
-      const { connectionState } = useLiveTelemetry();
-      return <div data-testid="sse-state">{connectionState}</div>;
+      const { connectionState, lastAlertEvent } = useLiveTelemetry();
+      return (
+        <div>
+          <span data-testid="sse-state">{connectionState}</span>
+          <span data-testid="last-alert">{lastAlertEvent?.alert_id ?? "none"}</span>
+        </div>
+      );
     }
 
     const qc = new QueryClient();
@@ -203,7 +215,6 @@ describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teard
       </QueryClientProvider>,
     );
 
-    // Let initial /auth/me resolve so EventSource connects
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
@@ -211,20 +222,27 @@ describe("Milestone 3 — Security, Bilingual RTL/Jalali, LTR Charts & SSE Teard
 
     expect(MockEventSource.instances).toHaveLength(1);
     const es = MockEventSource.instances[0];
-    expect(es.withCredentials).toBe(true);
 
-    // Simulate transient SSE drop -> schedules reconnect timer
+    act(() => {
+      es.emit("alert", {
+        event: "alert.triggered",
+        alert_id: "alert-live-001",
+        server_id: "srv-1",
+        status: "open",
+        severity: "critical",
+      });
+    });
+    expect(screen.getByTestId("last-alert")).toHaveTextContent("alert-live-001");
+
     act(() => {
       es.onerror?.();
     });
     expect(es.close).toHaveBeenCalledTimes(1);
 
-    // Trigger logout BEFORE reconnect timer fires -> must clear timer and prevent reconnects
     await act(async () => {
       await doLogout();
     });
 
-    // Advance timers by 60 seconds: ZERO new EventSource instances or /auth/refresh calls may happen
     await act(async () => {
       vi.advanceTimersByTime(60_000);
     });

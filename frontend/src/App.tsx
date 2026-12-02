@@ -4,10 +4,14 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom
 import { AppShell } from "./components/layout/AppShell";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { LiveTelemetryProvider } from "./hooks/useLiveTelemetry";
+import { AlertsPage } from "./pages/AlertsPage";
+import { AnomaliesPage } from "./pages/AnomaliesPage";
+import { AssistantPage } from "./pages/AssistantPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NetworkAnalyticsPage } from "./pages/NetworkAnalyticsPage";
 import { OverviewPage } from "./pages/OverviewPage";
-import { Phase2ModulePlaceholder } from "./pages/Phase2ModulePlaceholder";
+import { PredictionsPage } from "./pages/PredictionsPage";
+import { ReportsPage } from "./pages/ReportsPage";
 import { ServerDetailsPage } from "./pages/ServerDetailsPage";
 import { ServersPage } from "./pages/ServersPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -57,26 +61,11 @@ export function App() {
               <Route path="/servers" element={<ServersPage />} />
               <Route path="/servers/:serverId" element={<ServerDetailsPage />} />
               <Route path="/network" element={<NetworkAnalyticsPage />} />
-              <Route
-                path="/anomalies"
-                element={<Phase2ModulePlaceholder titleKey="nav.anomalies" />}
-              />
-              <Route
-                path="/predictions"
-                element={<Phase2ModulePlaceholder titleKey="nav.predictions" />}
-              />
-              <Route
-                path="/alerts"
-                element={<Phase2ModulePlaceholder titleKey="nav.alerts" />}
-              />
-              <Route
-                path="/assistant"
-                element={<Phase2ModulePlaceholder titleKey="nav.assistant" />}
-              />
-              <Route
-                path="/reports"
-                element={<Phase2ModulePlaceholder titleKey="nav.reports" />}
-              />
+              <Route path="/anomalies" element={<AnomaliesPage />} />
+              <Route path="/predictions" element={<PredictionsPage />} />
+              <Route path="/alerts" element={<AlertsPage />} />
+              <Route path="/assistant" element={<AssistantPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

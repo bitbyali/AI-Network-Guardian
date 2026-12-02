@@ -11,7 +11,12 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 
 import { refreshAuthSession } from "../lib/api";
-import type { LiveTelemetryEvent, ServerRecord, SseConnectionState } from "../lib/types";
+import type {
+  LiveAlertEvent,
+  LiveTelemetryEvent,
+  ServerRecord,
+  SseConnectionState,
+} from "../lib/types";
 import { registerLogoutCleanup } from "./useAuth";
 
 const MAX_RECENT_FEED = 30;
@@ -22,6 +27,7 @@ export interface LiveTelemetryState {
   connectionState: SseConnectionState;
   recentEvents: LiveTelemetryEvent[];
   latestByServer: Record<string, LiveTelemetryEvent>;
+  lastAlertEvent: LiveAlertEvent | null;
   disconnect: () => void;
 }
 
@@ -29,6 +35,7 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
   const [connectionState, setConnectionState] = useState<SseConnectionState>("offline");
   const [recentEvents, setRecentEvents] = useState<LiveTelemetryEvent[]>([]);
   const [latestByServer, setLatestByServer] = useState<Record<string, LiveTelemetryEvent>>({});
+  const [lastAlertEvent, setLastAlertEvent] = useState<LiveAlertEvent | null>(null);
   const queryClient = useQueryClient();
 
   const esRef = useRef<EventSource | null>(null);
@@ -54,6 +61,7 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
     if (clearBuffered) {
       setRecentEvents([]);
       setLatestByServer({});
+      setLastAlertEvent(null);
     }
   }, []);
 
@@ -120,7 +128,24 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
         }
       };
 
+      const handleAlert = (evt: MessageEvent) => {
+        if (epochRef.current !== myEpoch) {
+          return;
+        }
+        try {
+          const parsed = JSON.parse(evt.data) as LiveAlertEvent;
+          setConnectionState("connected");
+          setLastAlertEvent(parsed);
+          void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+          void queryClient.invalidateQueries({ queryKey: ["anomalies"] });
+          void queryClient.invalidateQueries({ queryKey: ["reports-summary"] });
+        } catch {
+          // Ignore malformed event
+        }
+      };
+
       es.addEventListener("telemetry", handleTelemetry as EventListener);
+      es.addEventListener("alert", handleAlert as EventListener);
 
       es.onerror = () => {
         es.close();
@@ -167,9 +192,10 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
       connectionState,
       recentEvents,
       latestByServer,
+      lastAlertEvent,
       disconnect,
     }),
-    [connectionState, recentEvents, latestByServer, disconnect],
+    [connectionState, recentEvents, latestByServer, lastAlertEvent, disconnect],
   );
 }
 

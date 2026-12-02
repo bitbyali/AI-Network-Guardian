@@ -14,29 +14,31 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { NavLink } from "react-router-dom";
 
+import { useAlertsList } from "../../hooks/usePhase2";
 import { TopBar } from "./TopBar";
 
 interface NavItem {
   to: string;
   labelKey: string;
   icon: typeof LayoutDashboard;
-  phase2?: boolean;
+  showAlertCount?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { to: "/", labelKey: "nav.overview", icon: LayoutDashboard },
   { to: "/servers", labelKey: "nav.servers", icon: Server },
   { to: "/network", labelKey: "nav.network", icon: Network },
-  { to: "/anomalies", labelKey: "nav.anomalies", icon: Activity, phase2: true },
-  { to: "/predictions", labelKey: "nav.predictions", icon: TrendingUp, phase2: true },
-  { to: "/alerts", labelKey: "nav.alerts", icon: BellRing, phase2: true },
-  { to: "/assistant", labelKey: "nav.assistant", icon: Bot, phase2: true },
-  { to: "/reports", labelKey: "nav.reports", icon: FileSpreadsheet, phase2: true },
+  { to: "/anomalies", labelKey: "nav.anomalies", icon: Activity },
+  { to: "/predictions", labelKey: "nav.predictions", icon: TrendingUp },
+  { to: "/alerts", labelKey: "nav.alerts", icon: BellRing, showAlertCount: true },
+  { to: "/assistant", labelKey: "nav.assistant", icon: Bot },
+  { to: "/reports", labelKey: "nav.reports", icon: FileSpreadsheet },
   { to: "/settings", labelKey: "nav.settings", icon: Settings },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const { data: openAlerts = [] } = useAlertsList("open");
 
   return (
     <div className="flex min-h-screen bg-obsidian-950 text-slate-100">
@@ -73,9 +75,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{t(item.labelKey)}</span>
                 </span>
-                {item.phase2 ? (
-                  <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-slate-400">
-                    {t("nav.phase2Badge")}
+                {item.showAlertCount && openAlerts.length > 0 ? (
+                  <span
+                    dir="ltr"
+                    className="rounded-full bg-rose-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-300"
+                  >
+                    {openAlerts.length}
                   </span>
                 ) : null}
               </NavLink>

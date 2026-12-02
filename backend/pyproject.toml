@@ -25,6 +25,7 @@ dependencies = [
     "pandas>=2.2.2",
     "scikit-learn>=1.5.2",
     "skops>=0.10.0",
+    "google-genai>=1.0.0",
 ]
 
 [project.optional-dependencies]

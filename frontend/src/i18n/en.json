@@ -12,8 +12,7 @@
     "alerts": "Incident Alerts",
     "assistant": "AI Security Analyst",
     "reports": "Audit & Reports",
-    "settings": "Security Settings",
-    "phase2Badge": "Phase 2"
+    "settings": "Security Settings"
   },
   "topbar": {
     "sseConnected": "Live Stream Active",
@@ -99,6 +98,99 @@
     "subtitle": "Aggregate TCP handshake RTT, packet loss, and SYN_RECV posture across nodes",
     "selectNode": "Inspected Node"
   },
+  "anomalies": {
+    "title": "Explainable ML Anomaly Detection",
+    "subtitle": "Cold-Start Rolling MAD & SHA-256 Checksum-Verified Isolation Forest",
+    "detectorMode": "Active Detector",
+    "modeColdStart": "Cold-Start (Median/MAD)",
+    "modeIsolationForest": "Isolation Forest (skops)",
+    "samplesProgress": "Baseline Samples",
+    "trainBtn": "Train Isolation Forest",
+    "trainingQueued": "Training job queued for async ML worker.",
+    "checksumLabel": "Verified SHA-256",
+    "allNodes": "All Nodes",
+    "allSeverities": "All Severities",
+    "empty": "No anomalies detected in the selected filter window.",
+    "score": "Score",
+    "attributionTitle": "Per-Feature Deviation & Attribution Weights",
+    "observed": "Observed",
+    "baseline": "Baseline Median"
+  },
+  "alerts": {
+    "title": "Deduplicated Security & Operational Alerts",
+    "subtitle": "Race-safe incident storm suppression, cooldown tracking, and live SSE updates",
+    "filterAll": "All Statuses",
+    "open": "Open",
+    "acknowledged": "Acknowledged",
+    "resolved": "Resolved",
+    "occurrences": "Occurrences",
+    "ackBtn": "Acknowledge",
+    "resolveBtn": "Resolve",
+    "empty": "Zero matching incidents. Fleet is operating within baseline thresholds."
+  },
+  "predictions": {
+    "title": "Predictive Capacity & Saturation Forecast",
+    "subtitle": "EWMA-smoothed linear trend projection for RAM, Disk, Bandwidth, and Packet Loss",
+    "horizon": "Forecast Horizon",
+    "insufficientTitle": "Collecting Baseline History",
+    "insufficientDesc": "At least 6 one-minute TimescaleDB buckets are required before computing trend slopes.",
+    "current": "Current",
+    "projected": "Projected",
+    "etaCeiling": "ETA to 90% Ceiling",
+    "noSaturation": "No saturation projected",
+    "trend_rising": "Rising",
+    "trend_stable": "Stable",
+    "trend_falling": "Falling",
+    "forecastChart": "Historical & Projected Resource Trajectory (%)"
+  },
+  "assistant": {
+    "title": "Anonymized AI Security Analyst",
+    "subtitle": "Real hostnames and IPs are replaced with opaque aliases before external LLM synthesis",
+    "focusLabel": "Diagnostic Focus",
+    "focus_root_cause": "Root Cause Analysis",
+    "focus_mitigation": "Safe Non-Destructive Mitigation",
+    "focus_capacity": "Capacity & Scaling Posture",
+    "focus_executive_summary": "Executive Incident Summary",
+    "runBtn": "Run Security Synthesis",
+    "running": "Synthesizing...",
+    "providerGemini": "Provider: Google Gemini API",
+    "providerFallback": "Provider: Deterministic Rule Engine (Offline-Safe)",
+    "aliasBadge": "OPSEC Alias",
+    "summaryTitle": "Diagnostic Assessment",
+    "causesTitle": "Probable Operational Causes",
+    "recsTitle": "Safe Read-Only / Config Recommendations"
+  },
+  "reports": {
+    "title": "Zero-Log Fleet Reports & Immutable Audit Trail",
+    "subtitle": "Formula-sanitized CSV/JSON exports and tamper-protected PostgreSQL audit logs",
+    "exportAlertsCsv": "Export Alerts (CSV)",
+    "exportAnomaliesJson": "Export Anomalies (JSON)",
+    "exportServersCsv": "Export Nodes (CSV)",
+    "openIncidents": "Open Incidents",
+    "criticalIncidents": "Critical Open",
+    "anomalies24h": "Anomalies (24h)",
+    "reasonBreakdown": "24h Reason Code Distribution",
+    "auditTitle": "Immutable Security Audit Log",
+    "colTime": "Timestamp",
+    "colAction": "Action",
+    "colRole": "Actor Role",
+    "colTarget": "Target"
+  },
+  "reasons": {
+    "CPU_SPIKE": "Sustained CPU Spike",
+    "LOAD_SURGE": "System Load Surge",
+    "MEMORY_PRESSURE": "Memory Pressure",
+    "DISK_NEAR_CAPACITY": "Disk Near Capacity",
+    "TRAFFIC_VOLUME_ANOMALY": "Traffic Volume Anomaly",
+    "INTERFACE_DROP_SPIKE": "NIC Packet Drop Spike",
+    "SESSION_COUNT_ANOMALY": "Session Count Deviation",
+    "SYN_RECV_SURGE": "TCP SYN_RECV Surge",
+    "LATENCY_DEGRADATION": "TCP Latency Degradation",
+    "JITTER_INSTABILITY": "Network Jitter Instability",
+    "PACKET_LOSS_SPIKE": "Packet Loss Burst",
+    "DNS_SLOW_RESOLUTION": "Slow DNS Resolution",
+    "MULTI_METRIC_OUTLIER": "Multivariate Behavioral Outlier"
+  },
   "settings": {
     "title": "Operator & Security Preferences",
     "subtitle": "Session posture, RBAC permissions, and localization",
@@ -110,10 +202,6 @@
     "invCookies": "HttpOnly + SameSite=Strict JWT Cookies (Zero localStorage tokens)",
     "invCsrf": "Double-Submit X-CSRF-Token Guard on State Mutations",
     "invZeroLog": "Zero-Log VPN Privacy: Aggregate socket counts only; zero client IPs"
-  },
-  "phase2": {
-    "scheduled": "Scheduled for Phase 2 Activation",
-    "description": "Database tables and TimescaleDB schemas are provisioned. The Async Isolation Forest ML Worker, Alert Deduplication Engine, and Anonymized Gemini Assistant connect to this view in the next milestone."
   },
   "status": {
     "online": "Online",
