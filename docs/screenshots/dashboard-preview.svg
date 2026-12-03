@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" fill="none">
+  <rect width="960" height="540" rx="16" fill="#070B14"/>
+  <rect x="1" y="1" width="958" height="538" rx="15" stroke="#1E293B" stroke-width="2"/>
+  <!-- Sidebar -->
+  <rect x="16" y="16" width="190" height="508" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <circle cx="42" cy="46" r="10" fill="#38BDF8" fill-opacity="0.2" stroke="#38BDF8" stroke-width="2"/>
+  <text x="60" y="50" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700">AI Network Guardian</text>
+  <rect x="28" y="78" width="166" height="30" rx="7" fill="#1E293B"/>
+  <text x="40" y="97" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="11" font-weight="600">Command Overview</text>
+  <text x="40" y="130" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">Monitored Nodes</text>
+  <text x="40" y="158" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">Network Analytics</text>
+  <text x="40" y="186" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">ML Anomalies</text>
+  <text x="40" y="214" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">Capacity Forecast</text>
+  <text x="40" y="242" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">Incident Alerts</text>
+  <text x="40" y="270" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">AI Security Analyst</text>
+  <rect x="28" y="476" width="166" height="32" rx="8" fill="#064E3B" fill-opacity="0.35" stroke="#10B981" stroke-opacity="0.4"/>
+  <circle cx="44" cy="492" r="4" fill="#10B981"/>
+  <text x="56" y="496" fill="#6EE7B7" font-family="system-ui, sans-serif" font-size="10" font-weight="600">Zero-Log Enforced</text>
+
+  <!-- Top Header -->
+  <rect x="222" y="16" width="722" height="54" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="242" y="47" fill="#F8FAFC" font-family="system-ui, sans-serif" font-size="15" font-weight="700">Infrastructure Telemetry Command</text>
+  <rect x="734" y="30" width="112" height="26" rx="13" fill="#064E3B" fill-opacity="0.4" stroke="#10B981" stroke-opacity="0.5"/>
+  <circle cx="749" cy="43" r="4" fill="#10B981"/>
+  <text x="760" y="47" fill="#A7F3D0" font-family="system-ui, sans-serif" font-size="10" font-weight="600">SSE Live Stream</text>
+  <rect x="856" y="30" width="72" height="26" rx="8" fill="#1E293B"/>
+  <text x="873" y="47" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="10" font-weight="600">EN / FA</text>
+
+  <!-- KPI Cards -->
+  <rect x="222" y="84" width="171" height="86" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="238" y="108" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">ONLINE VPN NODES</text>
+  <text x="238" y="144" fill="#F8FAFC" font-family="monospace" font-size="24" font-weight="700">12 / 12</text>
+
+  <rect x="405" y="84" width="171" height="86" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="421" y="108" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">ESTABLISHED SOCKETS</text>
+  <text x="421" y="144" fill="#38BDF8" font-family="monospace" font-size="24" font-weight="700">4,820</text>
+
+  <rect x="588" y="84" width="171" height="86" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="604" y="108" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">FLEET THROUGHPUT</text>
+  <text x="604" y="144" fill="#10B981" font-family="monospace" font-size="24" font-weight="700">1.84 Gbps</text>
+
+  <rect x="771" y="84" width="173" height="86" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="787" y="108" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">ACTIVE ML ALERTS</text>
+  <text x="787" y="144" fill="#F59E0B" font-family="monospace" font-size="24" font-weight="700">1 Warning</text>
+
+  <!-- Telemetry Chart Panel -->
+  <rect x="222" y="184" width="466" height="206" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="242" y="212" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Aggregate Throughput &amp; TCP Handshake RTT (Zero-Log)</text>
+  <line x1="242" y1="245" x2="668" y2="245" stroke="#1E293B" stroke-dasharray="4 4"/>
+  <line x1="242" y1="295" x2="668" y2="295" stroke="#1E293B" stroke-dasharray="4 4"/>
+  <line x1="242" y1="345" x2="668" y2="345" stroke="#1E293B" stroke-dasharray="4 4"/>
+  <path d="M242 332 L285 320 L328 325 L371 298 L414 305 L457 265 L500 278 L543 252 L586 260 L629 242 L668 248" stroke="#38BDF8" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M242 356 L285 352 L328 354 L371 346 L414 349 L457 312 L500 342 L543 345 L586 340 L629 338 L668 341" stroke="#10B981" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+
+  <!-- Anomaly Attribution Panel -->
+  <rect x="702" y="184" width="242" height="206" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="720" y="212" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Explainable ML Attribution</text>
+  <text x="720" y="234" fill="#94A3B8" font-family="monospace" font-size="10">node-eu-01 (Isolation Forest)</text>
+  <text x="720" y="264" fill="#CBD5E1" font-family="monospace" font-size="10">sock_syn_recv   48%</text>
+  <rect x="720" y="272" width="190" height="7" rx="3.5" fill="#1E293B"/>
+  <rect x="720" y="272" width="142" height="7" rx="3.5" fill="#F59E0B"/>
+  <text x="720" y="302" fill="#CBD5E1" font-family="monospace" font-size="10">net_drop_rate   31%</text>
+  <rect x="720" y="310" width="190" height="7" rx="3.5" fill="#1E293B"/>
+  <rect x="720" y="310" width="96" height="7" rx="3.5" fill="#38BDF8"/>
+  <text x="720" y="340" fill="#CBD5E1" font-family="monospace" font-size="10">tcp_latency_ms  21%</text>
+  <rect x="720" y="348" width="190" height="7" rx="3.5" fill="#1E293B"/>
+  <rect x="720" y="348" width="64" height="7" rx="3.5" fill="#6366F1"/>
+
+  <!-- Bottom Banner -->
+  <rect x="222" y="404" width="722" height="120" rx="12" fill="#0B1220" stroke="#1E293B"/>
+  <text x="242" y="432" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="12" font-weight="600">Anonymized Bilingual AI Security Analyst (EN LTR / FA RTL + Solar Hijri)</text>
+  <text x="242" y="458" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">opaque_alias: node-eu-01  •  SYN_RECV_SURGE  •  SHA-256 Verified .skops  •  HMAC-SHA256 Telemetry</text>
+  <text x="242" y="486" fill="#64748B" font-family="system-ui, sans-serif" font-size="11">Dashboard preview placeholder — replace or supplement with live captures in docs/screenshots/</text>
+</svg>
