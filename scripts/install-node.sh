@@ -562,29 +562,55 @@ ensure_unprivileged_user() {
   ok "Created unprivileged user '${AGENT_USER}'."
 }
 
+ensure_python_venv_support() {
+  if ! command -v python3 >/dev/null 2>&1; then
+    die "'python3' (3.11+) is required to install ainguard-agent."
+  fi
+
+  if python3 -c "import venv, ensurepip" >/dev/null 2>&1; then
+    return
+  fi
+
+  if command -v apt-get >/dev/null 2>&1; then
+    local py_minor
+    py_minor="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>/dev/null || true)"
+    info "Python venv/ensurepip is missing; installing python3-venv via apt-get ..."
+    run_priv env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+    if ! run_priv env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-venv; then
+      if [[ -n "$py_minor" ]]; then
+        run_priv env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "python${py_minor}-venv"
+      fi
+    fi
+  fi
+
+  if ! python3 -c "import venv, ensurepip" >/dev/null 2>&1; then
+    die "Python 'venv'/'ensurepip' support is missing. Install 'python3-venv' via your OS package manager and re-run."
+  fi
+}
+
 install_agent_virtualenv_and_unit() {
   if [[ "${AINGUARD_SKIP_SYSTEM_SETUP:-0}" == "1" ]]; then
     return
   fi
 
-  if ! command -v python3 >/dev/null 2>&1; then
-    die "'python3' (3.11+) is required to install ainguard-agent."
-  fi
+  ensure_python_venv_support
 
   info "Installing standalone ainguard-agent package into ${AGENT_OPT_DIR}/venv ..."
   run_priv mkdir -p "$AGENT_OPT_DIR"
-  if [[ ! -x "${AGENT_OPT_DIR}/venv/bin/python" ]]; then
-    run_priv python3 -m venv "${AGENT_OPT_DIR}/venv"
+  if [[ ! -x "${AGENT_OPT_DIR}/venv/bin/python" || ! -x "${AGENT_OPT_DIR}/venv/bin/pip" ]]; then
+    run_priv python3 -m venv --clear "${AGENT_OPT_DIR}/venv"
   fi
   run_priv "${AGENT_OPT_DIR}/venv/bin/pip" install --quiet --upgrade pip "${PROJECT_DIR}/agent"
   run_priv chown -R root:root "$AGENT_OPT_DIR"
+  # Script runs under umask 077 for .env safety; ensure unprivileged 'ainguard-agent' can traverse & execute venv
+  run_priv chmod -R u+rwX,go+rX,go-w "$AGENT_OPT_DIR"
   ok "Installed ainguard-agent into ${AGENT_OPT_DIR}/venv."
 
   local unit_src="${PROJECT_DIR}/agent/systemd/ainguard-agent.service"
   local unit_dir
   unit_dir="$(dirname "$SYSTEMD_UNIT_PATH")"
   if [[ -f "$unit_src" && -d "$unit_dir" ]] && command -v systemctl >/dev/null 2>&1; then
-    if [[ ! -f "$SYSTEMD_UNIT_PATH" ]]; then
+    if [[ ! -f "$SYSTEMD_UNIT_PATH" ]] || ! cmp -s "$unit_src" "$SYSTEMD_UNIT_PATH"; then
       run_priv install -m 0644 "$unit_src" "$SYSTEMD_UNIT_PATH"
       ok "Installed hardened systemd unit at ${SYSTEMD_UNIT_PATH}."
     fi
@@ -672,8 +698,14 @@ manage_systemd_service() {
     run_priv systemctl daemon-reload
     run_priv systemctl enable ainguard-agent.service >/dev/null 2>&1 || true
     if run_priv systemctl restart ainguard-agent.service; then
-      SERVICE_STATUS="$(systemctl is-active ainguard-agent.service 2>/dev/null || printf 'restarted')"
-      ok "Service ainguard-agent.service is '${SERVICE_STATUS}'."
+      sleep 1
+      if systemctl is-active --quiet ainguard-agent.service 2>/dev/null; then
+        SERVICE_STATUS="active"
+        ok "Service ainguard-agent.service is '${SERVICE_STATUS}'."
+      else
+        SERVICE_STATUS="$(systemctl is-active ainguard-agent.service 2>/dev/null || printf 'failed')"
+        warn "ainguard-agent.service failed to stay active (status: '${SERVICE_STATUS}'; check: journalctl -u ainguard-agent)."
+      fi
     else
       SERVICE_STATUS="$(systemctl is-active ainguard-agent.service 2>/dev/null || printf 'failed (check journalctl -u ainguard-agent)')"
       warn "ainguard-agent.service reported status '${SERVICE_STATUS}'."
