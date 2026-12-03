@@ -251,10 +251,10 @@ docker compose logs -f
 - تنها کانتینر کم‌دسترسی `nginx` روی اینترفیس لوپ‌بک هاست (`127.0.0.1:8080`) باز می‌شود و سرویس‌های `timescaledb`، `redis`، `backend`، `worker` و `frontend` کاملاً در شبکه‌های داخلی Docker ایزوله هستند
 - برای ورود به داشبورد از `ADMIN_USERNAME` و `ADMIN_PASSWORD` ثبت‌شده در `.env` استفاده کنید (توسط کانتینر اولیه `migrate` به‌صورت خودکار ایجاد و همگام‌سازی می‌شود)
 
-**🔒 استقرار عملیاتی با گواهی امنیتی TLS 1.3 (`deploy/nginx/nginx.prod.conf`):**
-- فایل‌های گواهی (`fullchain.pem` و `privkey.pem`) را به‌صورت فقط‌خواندنی در مسیر `/etc/nginx/certs/` مانت کنید
-- در فایل `docker-compose.yml` کانفیگ `./deploy/nginx/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro` را جایگزین کرده و پورت‌های `80:8080` و `443:8443` را تنظیم نمایید
-- در فایل `.env` مقدار `COOKIE_SECURE=true` و دامنه `https://YOUR_DOMAIN` را در `CORS_ORIGINS` قرار دهید
+**🔒 استقرار عملیاتی با گواهی امنیتی TLS 1.3 (`docker-compose.prod.yml` + `deploy/nginx/nginx.prod.conf`):**
+- فایل‌های گواهی (`fullchain.pem` با سطح دسترسی `0644` و `privkey.pem` با سطح دسترسی `0600` و مالکیت `101:101`) را در مسیر `/etc/ainguard/certs` قرار دهید
+- در فایل `.env` مقادیر `APP_ENV=production`، `COOKIE_SECURE=true` و `CORS_ORIGINS=["https://YOUR_DOMAIN"]` را تنظیم نمایید
+- استک عملیاتی را با فایل override پروداکشن اجرا کنید (`docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`) تا پورت‌های `80:8080` و `443:8443` به همراه مسیر `/var/www/certbot` برای تمدید خودکار بدون قطعی فعال شوند
 
 **🛠️ حالت توسعه محلی (`docker-compose.dev.yml`):**
 - برای اجرای تست‌های `pytest`، سرور محلی `uvicorn` یا بنچمارک ML روی سیستم میزبان در کنار دیتابیس و Redis کانتینری (محدود به `127.0.0.1:5432` و `127.0.0.1:6379`):

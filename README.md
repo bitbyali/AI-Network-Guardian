@@ -196,10 +196,13 @@ docker compose logs -f
 - Only the unprivileged `nginx` container binds to host loopback (`127.0.0.1:8080`); `timescaledb`, `redis`, `backend`, `worker`, and `frontend` remain strictly on internal Docker networks
 - Sign in using `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env` (seeded and synced idempotently by the `migrate` init container)
 
-**🔒 Production TLS 1.3 Deployment (`deploy/nginx/nginx.prod.conf`):**
-- Mount your TLS certificate chain (`fullchain.pem` and `privkey.pem`) read-only at `/etc/nginx/certs/`
-- Update the `nginx` service in `docker-compose.yml` to mount `./deploy/nginx/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro` and publish `80:8080` and `443:8443`
-- Set `COOKIE_SECURE=true` and update `CORS_ORIGINS` to your `https://YOUR_DOMAIN` in `.env`
+**🔒 Production TLS 1.3 Deployment (`docker-compose.prod.yml` + `deploy/nginx/nginx.prod.conf`):**
+- Stage your TLS certificate chain (`fullchain.pem` `0644` and `privkey.pem` `0600`, owned by `101:101` for unprivileged Nginx) in `/etc/ainguard/certs`
+- Set `APP_ENV=production`, `COOKIE_SECURE=true`, and `CORS_ORIGINS=["https://YOUR_DOMAIN"]` in `.env`
+- Launch with the production Compose override (publishes `80:8080` and `443:8443` and mounts `/var/www/certbot` for zero-downtime ACME renewals):
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+```
 
 **🛠️ Local Host Development Override (`docker-compose.dev.yml`):**
 - To run host-side `pytest`, local `uvicorn`, or the synthetic ML benchmark against containerized TimescaleDB and Redis (bound strictly to `127.0.0.1:5432` and `127.0.0.1:6379`):

@@ -1,7 +1,10 @@
-# Environment & Secrets (NEVER commit real secrets)
+# Environment & Secrets (NEVER commit real secrets or TLS private keys)
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+deploy/nginx/certs/
 
 # Python
 __pycache__/
