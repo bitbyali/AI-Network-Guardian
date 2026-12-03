@@ -14,10 +14,10 @@ services:
     networks:
       - data_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ainguard} -d ${POSTGRES_DB:-ainguard}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_USER:-ainguard} -d ${POSTGRES_DB:-ainguard}"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 12
     security_opt:
       - no-new-privileges:true
 
@@ -46,9 +46,7 @@ services:
 
   migrate:
     image: ainguard-backend:local
-    build:
-      context: .
-      dockerfile: backend/Dockerfile
+    pull_policy: never
     container_name: ainguard-migrate
     restart: "no"
     command:
@@ -77,6 +75,7 @@ services:
 
   backend:
     image: ainguard-backend:local
+    pull_policy: never
     build:
       context: .
       dockerfile: backend/Dockerfile
@@ -121,6 +120,7 @@ services:
 
   worker:
     image: ainguard-backend:local
+    pull_policy: never
     container_name: ainguard-ml-worker
     restart: unless-stopped
     command: ["python", "-m", "app.worker.ml_worker"]
@@ -151,6 +151,7 @@ services:
 
   frontend:
     image: ainguard-frontend:local
+    pull_policy: never
     build:
       context: .
       dockerfile: frontend/Dockerfile

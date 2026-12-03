@@ -1,6 +1,8 @@
 import asyncio
+import logging
 from logging.config import fileConfig
 
+import asyncpg
 from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
@@ -9,6 +11,8 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from app.core.config import get_settings
 from app.db.base import Base
 import app.models  # noqa: F401 — ensure all models are registered on Base.metadata
+
+logger = logging.getLogger("alembic.env")
 
 config = context.config
 if config.config_file_name is not None:
@@ -44,9 +48,30 @@ async def run_async_migrations() -> None:
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
-    async with connectable.connect() as connection:
-        await connection.run_sync(do_run_migrations)
-    await connectable.dispose()
+    max_attempts = 15
+    try:
+        for attempt in range(1, max_attempts + 1):
+            try:
+                async with connectable.connect() as connection:
+                    await connection.run_sync(do_run_migrations)
+                break
+            except (
+                OSError,
+                TimeoutError,
+                asyncpg.CannotConnectNowError,
+                asyncpg.PostgresConnectionError,
+            ) as exc:
+                if attempt >= max_attempts:
+                    raise
+                logger.warning(
+                    "Database not yet accepting TCP connections (attempt %d/%d: %s); retrying in 1s...",
+                    attempt,
+                    max_attempts,
+                    type(exc).__name__,
+                )
+                await asyncio.sleep(1.0)
+    finally:
+        await connectable.dispose()
 
 
 def run_migrations_online() -> None:
