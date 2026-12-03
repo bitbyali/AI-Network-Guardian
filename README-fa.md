@@ -121,11 +121,50 @@
 
 # 🚀 راهنمای نصب
 
-> **شروع سریع** - راه‌اندازی کامل AI Network Guardian در چند دقیقه با Docker Compose
+> **شروع سریع** - راه‌اندازی کامل AI Network Guardian در چند دقیقه با اسکریپت نصب تعاملی تک‌دستوری یا Docker Compose
 
-### ۱. دریافت مخزن و ساخت فایل تنظیمات `.env` از روی `.env.example`:
+### روش اول — اسکریپت نصب تعاملی تک‌دستوری پنل (لینوکس / macOS — پیشنهادی)
+
+اجرای مستقیم روی سرور لینوکس (در صورت عدم وجود مخزن، به‌طور خودکار آن را دریافت می‌کند):
+
+</div>
+
+<div dir="ltr" align="left">
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-panel.sh)
+```
+
+</div>
+
+<div dir="rtl" align="right">
+
+یا اجرا از داخل پوشه کلون‌شده مخزن:
+
+</div>
+
+<div dir="ltr" align="left">
+
+```bash
+git clone https://github.com/bitbyali/ai-network-guardian.git
+cd ai-network-guardian
+./scripts/install-panel.sh
+```
+
+</div>
+
+<div dir="rtl" align="right">
+
+کارهایی که اسکریپت [`scripts/install-panel.sh`](./scripts/install-panel.sh) به‌صورت خودکار انجام می‌دهد:
+- بررسی نصب و فعال بودن `docker` و افزونه `docker compose` (نسخه v2 به بالا)
+- دریافت تعاملی نام کاربری مدیر (`ADMIN_USERNAME`) و گذرواژه مخفی (`ADMIN_PASSWORD`) به همراه تایید مجدد گذرواژه
+- ساخت فایل `.env` از روی `.env.example` (در صورت عدم وجود)، اعمال مجوز امنیتی محدود `chmod 600`، ذخیره‌سازی ایمن کاراکترهای خاص و تولید کلیدهای تصادفی ۲۵۶ بیتی (`POSTGRES_PASSWORD`، `REDIS_PASSWORD`، `JWT_SECRET_KEY` و `AGENT_KEY_PEPPER`) صرفاً در صورت خالی بودن یا پیش‌فرض بودن (بدون بازنویسی کلیدهای قبلی)
+- ساخت و اجرای کامل سرویس‌های ایزوله با دستور `docker compose up -d --build`
+- ذخیره‌سازی `ADMIN_USERNAME` و `ADMIN_PASSWORD` مستقیماً داخل `.env` تا هر زمان نیاز داشتید بتوانید آن‌ها را در همان فایل ویرایش کرده و با اجرای `docker compose up -d` اعمال نمایید
 
 ---
+
+### روش دوم — نصب دستی (لینوکس / macOS / ویندوز)
 
 **لینوکس / macOS:**
 
@@ -137,6 +176,7 @@
 git clone https://github.com/bitbyali/ai-network-guardian.git
 cd ai-network-guardian
 cp .env.example .env
+chmod 600 .env
 ```
 
 </div>
@@ -159,7 +199,7 @@ Copy-Item .env.example .env
 
 <div dir="rtl" align="right">
 
-> **نکته امنیتی مهم:** پیش از اجرای سرویس‌ها، فایل `.env` را ویرایش کرده و مقادیر نمونه (`POSTGRES_PASSWORD`، `REDIS_PASSWORD`، `JWT_SECRET_KEY`، `AGENT_KEY_PEPPER` و `INITIAL_ADMIN_PASSWORD`) را با کلیدهای تصادفی قوی جایگزین کنید:
+> **نکته امنیتی مهم:** پیش از اجرای سرویس‌ها، فایل `.env` را ویرایش کرده و مقادیر نمونه (`POSTGRES_PASSWORD`، `REDIS_PASSWORD`، `JWT_SECRET_KEY`، `AGENT_KEY_PEPPER`، `ADMIN_USERNAME` و `ADMIN_PASSWORD`) را با مقادیر امن جایگزین کنید:
 
 </div>
 
@@ -204,11 +244,12 @@ docker compose logs -f
 
 <div dir="rtl" align="right">
 
-**⚙️ فایل پیکربندی:** `./.env` (ساخته‌شده از `./.env.example`)
+**⚙️ فایل پیکربندی و اطلاعات ورود مدیر:** `./.env` (با دسترسی `chmod 600` ساخته‌شده از `./.env.example`)
+- مقادیر `ADMIN_USERNAME` و `ADMIN_PASSWORD` مستقیماً داخل فایل `./.env` نگهداری می‌شوند؛ برای تغییر نام کاربری یا گذرواژه در آینده کافی است آن‌ها را داخل `./.env` ویرایش کرده (مقدار `ADMIN_PASSWORD` را داخل تک‌کوتیشن `'...'` نگه دارید) و دستور `docker compose up -d` را اجرا کنید
 
 **🌐 آدرس دسترسی محلی به پنل:** `http://127.0.0.1:8080`
 - تنها کانتینر کم‌دسترسی `nginx` روی اینترفیس لوپ‌بک هاست (`127.0.0.1:8080`) باز می‌شود و سرویس‌های `timescaledb`، `redis`، `backend`، `worker` و `frontend` کاملاً در شبکه‌های داخلی Docker ایزوله هستند
-- برای اولین ورود از نام کاربری و گذرواژه تعریف‌شده در `INITIAL_ADMIN_USERNAME` و `INITIAL_ADMIN_PASSWORD` داخل `.env` استفاده کنید
+- برای ورود به داشبورد از `ADMIN_USERNAME` و `ADMIN_PASSWORD` ثبت‌شده در `.env` استفاده کنید (توسط کانتینر اولیه `migrate` به‌صورت خودکار ایجاد و همگام‌سازی می‌شود)
 
 **🔒 استقرار عملیاتی با گواهی امنیتی TLS 1.3 (`deploy/nginx/nginx.prod.conf`):**
 - فایل‌های گواهی (`fullchain.pem` و `privkey.pem`) را به‌صورت فقط‌خواندنی در مسیر `/etc/nginx/certs/` مانت کنید
@@ -287,8 +328,8 @@ sudo systemctl enable --now ainguard-agent.service
 
 > **فازهای پیش‌رو** - قابلیت‌ها و خودکارسازی‌های برنامه‌ریزی‌شده برای نسخه‌های آینده
 
-**⚡ اسکریپت نصب تک‌دستوری پنل (One-Click Panel Installer)**
-- اسکریپت نصب خودکار تک‌دستوری شامل بررسی پیش‌نیازهای Docker، تولید امن کلیدهای رمزنگاری، پیکربندی خودکار Nginx/TLS و ابزار خط فرمان (CLI) مدیریت پنل
+**⚡ خودکارسازی گواهی TLS و ابزار مدیریت CLI پنل**
+- توسعه اسکریپت تعاملی نصب پنل ([`scripts/install-panel.sh`](./scripts/install-panel.sh)) با دریافت و تمدید خودکار گواهی‌های ACME/TLS 1.3 و افزودن دستورات خط فرمان مدیریت پنل (`status`، `update`، `rotate-secrets`)
 
 **🛰️ نصب تک‌دستوری ایجنت روی نودها (One-Click Node / Agent Deployment)**
 - اسکریپت استقرار خودکار تک‌دستوری برای سرورهای لینوکس و نودهای VPN پاسارگارد همراه با ثبت هدایت‌شده، تنظیم خودکار مجوز `0600` برای فایل کلیدها و فعال‌سازی سرویس سخت‌سازی‌شده `systemd`

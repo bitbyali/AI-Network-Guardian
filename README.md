@@ -127,17 +127,39 @@ Standard server monitoring suites often over-collect sensitive connection metada
 
 # 🚀 Installation guide
 
-> **Quick Start** - Get AI Network Guardian running in minutes with Docker Compose
+> **Quick Start** - Deploy AI Network Guardian in minutes using the interactive one-click installer or manual Docker Compose setup
 
-### 1. Clone the repository and configure `.env` from `.env.example`:
+### Option A — Interactive One-Click Panel Installer (Linux / macOS — Recommended)
+
+Run directly on a fresh server (clones the repository automatically if not already inside it):
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-panel.sh)
+```
+
+Or run from a local checkout:
+```bash
+git clone https://github.com/bitbyali/ai-network-guardian.git
+cd ai-network-guardian
+./scripts/install-panel.sh
+```
+
+What [`scripts/install-panel.sh`](./scripts/install-panel.sh) automates:
+- Verifies `docker` and `docker compose` (v2+) availability before making changes
+- Prompts interactively for your initial `ADMIN_USERNAME` and hidden `ADMIN_PASSWORD` (with confirmation)
+- Creates `.env` from `.env.example` if absent, enforces restrictive `chmod 600` permissions, safely escapes special characters, and generates 256-bit cryptographic secrets (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET_KEY`, `AGENT_KEY_PEPPER`) only when unset or still at template defaults
+- Builds and launches the isolated stack via `docker compose up -d --build`
+- Stores `ADMIN_USERNAME` and `ADMIN_PASSWORD` directly in `.env` so you can update them there anytime later and run `docker compose up -d` to sync
 
 ---
+
+### Option B — Manual Setup (Linux / macOS / Windows)
 
 **Linux / macOS:**
 ```bash
 git clone https://github.com/bitbyali/ai-network-guardian.git
 cd ai-network-guardian
 cp .env.example .env
+chmod 600 .env
 ```
 
 **Windows (PowerShell):**
@@ -147,7 +169,7 @@ cd ai-network-guardian
 Copy-Item .env.example .env
 ```
 
-> **Important:** Edit `.env` before launching and replace placeholder values (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET_KEY`, `AGENT_KEY_PEPPER`, and `INITIAL_ADMIN_PASSWORD`) with strong random secrets:
+> **Important:** Edit `.env` before launching and replace placeholder values (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET_KEY`, `AGENT_KEY_PEPPER`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`) with strong secrets:
 > ```bash
 > python3 -c "import secrets; print(secrets.token_hex(32))"
 > ```
@@ -167,11 +189,12 @@ docker compose ps
 docker compose logs -f
 ```
 
-**⚙️ Config file:** `./.env` (copied from `./.env.example`)
+**⚙️ Config & Admin Credentials:** `./.env` (`chmod 600`, created from `./.env.example`)
+- `ADMIN_USERNAME` and `ADMIN_PASSWORD` live directly inside `./.env`. To change your admin username or password later, edit them inside `./.env` (keeping single quotes around `ADMIN_PASSWORD`) and run `docker compose up -d`
 
 **🌐 Local Gateway Entrypoint:** `http://127.0.0.1:8080`
 - Only the unprivileged `nginx` container binds to host loopback (`127.0.0.1:8080`); `timescaledb`, `redis`, `backend`, `worker`, and `frontend` remain strictly on internal Docker networks
-- Sign in using `INITIAL_ADMIN_USERNAME` and `INITIAL_ADMIN_PASSWORD` from `.env` (seeded idempotently by the `migrate` init container)
+- Sign in using `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env` (seeded and synced idempotently by the `migrate` init container)
 
 **🔒 Production TLS 1.3 Deployment (`deploy/nginx/nginx.prod.conf`):**
 - Mount your TLS certificate chain (`fullchain.pem` and `privkey.pem`) read-only at `/etc/nginx/certs/`
@@ -229,8 +252,8 @@ sudo systemctl enable --now ainguard-agent.service
 
 <div align="left">
 
-**⚡ One-Click Panel Installer**
-- Automated single-command installation script handling Docker verification, cryptographic secret generation, Nginx/TLS certificate configuration, and integrated CLI lifecycle management
+**⚡ Panel TLS Automation & Lifecycle CLI**
+- Building on the interactive [`scripts/install-panel.sh`](./scripts/install-panel.sh) bootstrapper with automated ACME/TLS 1.3 certificate provisioning and an integrated host management CLI (`status`, `update`, `rotate-secrets`)
 
 **🛰️ One-Click Node / Agent Deployment**
 - Automated single-command installer for Linux & PasarGuard VPN nodes featuring guided enrollment, strict `0600` credential provisioning, and hardened `systemd` unit setup

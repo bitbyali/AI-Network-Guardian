@@ -222,7 +222,13 @@ def _load_local_dev_env() -> dict[str, str]:
             line = raw.strip()
             if line and not line.startswith("#") and "=" in line:
                 k, v = line.split("=", 1)
-                values[k.strip()] = v.strip().strip('"').strip("'")
+                raw_val = v.strip()
+                if len(raw_val) >= 2 and raw_val[0] == "'" and raw_val[-1] == "'":
+                    values[k.strip()] = raw_val[1:-1].replace("\\'", "'")
+                elif len(raw_val) >= 2 and raw_val[0] == '"' and raw_val[-1] == '"':
+                    values[k.strip()] = raw_val[1:-1]
+                else:
+                    values[k.strip()] = raw_val
     values.update(os.environ)
     return values
 
@@ -240,11 +246,11 @@ async def run_simulator_cli(
     agent_token = env_map.get("AINGUARD_AGENT_TOKEN", "").strip()
 
     if not server_id_str or not agent_token:
-        admin_user = env_map.get("INITIAL_ADMIN_USERNAME", "admin")
-        admin_pw = env_map.get("INITIAL_ADMIN_PASSWORD", "")
+        admin_user = env_map.get("ADMIN_USERNAME") or env_map.get("INITIAL_ADMIN_USERNAME", "admin")
+        admin_pw = env_map.get("ADMIN_PASSWORD") or env_map.get("INITIAL_ADMIN_PASSWORD", "")
         if not admin_pw:
             raise SystemExit(
-                "Set AINGUARD_SERVER_ID + AINGUARD_AGENT_TOKEN, or INITIAL_ADMIN_PASSWORD in .env"
+                "Set AINGUARD_SERVER_ID + AINGUARD_AGENT_TOKEN, or ADMIN_PASSWORD in .env"
             )
         async with httpx.AsyncClient(base_url=backend_url, timeout=10.0) as admin_client:
             server_id, agent_token = await provision_dev_synthetic_server(

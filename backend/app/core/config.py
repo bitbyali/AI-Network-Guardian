@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     LOGIN_RATE_LIMIT_WINDOW_SECONDS: int = 60
     CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
+    ADMIN_USERNAME: str = ""
+    ADMIN_PASSWORD: str = ""
     INITIAL_ADMIN_USERNAME: str = "admin"
     INITIAL_ADMIN_EMAIL: str = "admin@ainguard.local"
     INITIAL_ADMIN_PASSWORD: str = "ChangeMe!Admin2026#Secure"
@@ -69,6 +71,20 @@ class Settings(BaseSettings):
         if len(raw) != 32:
             raise ValueError("AGENT_KEY_PEPPER must be a 64-character hex string (32 bytes)")
         return value
+
+    @model_validator(mode="after")
+    def sync_admin_credentials(self) -> "Settings":
+        if self.ADMIN_USERNAME.strip():
+            self.ADMIN_USERNAME = self.ADMIN_USERNAME.strip()
+            self.INITIAL_ADMIN_USERNAME = self.ADMIN_USERNAME
+        else:
+            self.ADMIN_USERNAME = self.INITIAL_ADMIN_USERNAME
+
+        if self.ADMIN_PASSWORD:
+            self.INITIAL_ADMIN_PASSWORD = self.ADMIN_PASSWORD
+        else:
+            self.ADMIN_PASSWORD = self.INITIAL_ADMIN_PASSWORD
+        return self
 
 
 @lru_cache
