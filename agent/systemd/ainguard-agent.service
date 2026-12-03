@@ -1,6 +1,6 @@
 [Unit]
 Description=AI Network Guardian — Least-Privilege Zero-Log Monitoring Agent
-Documentation=https://github.com/ainguard/ai-network-guardian
+Documentation=https://github.com/bitbyali/ai-network-guardian
 After=network-online.target
 Wants=network-online.target
 

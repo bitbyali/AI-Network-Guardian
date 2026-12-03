@@ -55,14 +55,16 @@ def _parse_dotenv_file(env_path: Path, *, strict_permissions: bool = True) -> di
             logger.warning(msg)
 
     parsed: dict[str, str] = {}
-    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+    for raw_line in env_path.read_text(encoding="utf-8-sig").splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, val = line.split("=", 1)
         key = key.strip()
         val = val.strip()
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+        if len(val) >= 2 and val[0] == "'" and val[-1] == "'":
+            val = val[1:-1].replace("\\'", "'")
+        elif len(val) >= 2 and val[0] == '"' and val[-1] == '"':
             val = val[1:-1]
         parsed[key] = val
     return parsed

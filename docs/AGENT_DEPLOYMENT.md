@@ -4,6 +4,24 @@ The `ainguard-agent` package is a standalone, unprivileged Python agent requirin
 
 ---
 
+## Quick Option — Interactive One-Click Node Installer (`scripts/install-node.sh`)
+
+You can automate user creation, `/opt/ainguard-agent/venv` installation, `0600` `.env` + `/etc/ainguard/agent.env` provisioning, and `systemd` activation in one command:
+
+```bash
+sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-node.sh)
+```
+
+At completion, `scripts/install-node.sh` prints a **Node Connection & Main Panel Summary** block containing your **Node Slug**, **Node Server ID**, **Node IP / Endpoint reference**, **Ingest Endpoint URL** (`/api/v1/ingest/metrics`), **Agent Token (`agk_...`)**, **env file paths**, and **systemd service status**. To update credentials later in `./.env`, edit `./.env` and run:
+
+```bash
+sudo ./scripts/install-node.sh --sync-env
+```
+
+---
+
+## Manual Deployment Reference
+
 ## 1. Provision the Node in Dashboard
 
 1. Sign in to the AI Network Guardian dashboard as an `admin`.

@@ -293,7 +293,33 @@ ssh -L 8080:127.0.0.1:8080 user@serverip
 
 ### 🔧 مراحل بعدی (نصب ایجنت پایش روی نود لینوکس / PasarGuard):
 
-از بخش **سرورهای تحت پایش ← ثبت سرور جدید** در داشبورد، نود خود را ثبت کرده و شناسه `SERVER_ID` و توکن یک‌بارمصرف `agk_...` را دریافت کنید؛ سپس ایجنت کم‌دسترسی `ainguard-agent` را طبق راهنمای کامل [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md) روی سرور مقصد مستقر نمایید:
+ایجنت کم‌دسترسی و بدون لاگ (`ainguard-agent`) را با اسکریپت تعاملی تک‌دستوری روی سرورهای لینوکس، PasarGuard، Xray، WireGuard یا OpenVPN مستقر کنید (راهنمای کامل و جزئیات فنی در [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md)):
+
+**نصب تک‌دستوری ایجنت روی نود (پیشنهادی):**
+
+</div>
+
+<div dir="ltr" align="left">
+
+```bash
+sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-node.sh)
+```
+
+</div>
+
+<div dir="rtl" align="right">
+
+*(یا از داخل مخزن کلون‌شده: `sudo ./scripts/install-node.sh`)*
+
+کارهایی که اسکریپت [`scripts/install-node.sh`](./scripts/install-node.sh) به‌طور خودکار انجام می‌دهد:
+- ایجاد کاربر سیستمی کم‌دسترسی `ainguard-agent` (`بدون root` در زمان اجرا، `بدون Scapy`، `بدون CAP_NET_RAW`) و نصب محیط مجازی در `/opt/ainguard-agent/venv`
+- ذخیره‌سازی ایمن تنظیمات و توکن با مجوز محدود `0600` در هر دو فایل `./.env` و `/etc/ainguard/agent.env` (با مالکیت `ainguard-agent`)
+- نصب، فعال‌سازی و راه‌اندازی مجدد سرویس سخت‌سازی‌شده `ainguard-agent.service` در صورت وجود `systemd`
+- نمایش جدول خلاصه اتصال به پنل اصلی در پایان نصب شامل: **شناسه اسلاگ (`Node Slug`)**، **شناسه یکتای نود (`Node Server ID`)**، **آدرس IP/دامنه مرجع نود**، **آدرس پنل اصلی**، **آدرس دریافت تله‌متری (`Ingest URL`: `/api/v1/ingest/metrics`)**، **توکن ایجنت (`agk_...`)**، **مسیر فایل‌های `.env`** و **وضعیت سرویس `systemd`**
+- امکان ویرایش مجدد اطلاعات اتصال در آینده مستقیماً از داخل `./.env` و اعمال آن با دستور `sudo ./scripts/install-node.sh --sync-env`
+
+<details>
+<summary><strong>راهنمای نصب دستی گام‌به‌گام ایجنت (برای مشاهده کلیک کنید)</strong></summary>
 
 </div>
 
@@ -322,6 +348,8 @@ sudo systemctl enable --now ainguard-agent.service
 
 <div dir="rtl" align="right">
 
+</details>
+
 ---
 
 # 🧭 نقشه راه
@@ -331,8 +359,8 @@ sudo systemctl enable --now ainguard-agent.service
 **⚡ خودکارسازی گواهی TLS و ابزار مدیریت CLI پنل**
 - توسعه اسکریپت تعاملی نصب پنل ([`scripts/install-panel.sh`](./scripts/install-panel.sh)) با دریافت و تمدید خودکار گواهی‌های ACME/TLS 1.3 و افزودن دستورات خط فرمان مدیریت پنل (`status`، `update`، `rotate-secrets`)
 
-**🛰️ نصب تک‌دستوری ایجنت روی نودها (One-Click Node / Agent Deployment)**
-- اسکریپت استقرار خودکار تک‌دستوری برای سرورهای لینوکس و نودهای VPN پاسارگارد همراه با ثبت هدایت‌شده، تنظیم خودکار مجوز `0600` برای فایل کلیدها و فعال‌سازی سرویس سخت‌سازی‌شده `systemd`
+**🛰️ ثبت خودکار نود با توکن موقت و بروزرسانی امن ایجنت**
+- گسترش اسکریپت نصب نود ([`scripts/install-node.sh`](./scripts/install-node.sh)) با توکن‌های ثبت یک‌بارمصرف زمان‌دار از پنل اصلی و بروزرسانی خودکار با بررسی چک‌سام `SHA-256`
 
 **🔗 مدیریت یکپارچه چند نود و کانال‌های اطلاع‌رسانی خارجی**
 - افزودن سریع‌تر نودها از داخل داشبورد، کالیبراسیون آستانه‌های یادگیری ماشین روی ترافیک واقعی پروداکشن، ابزار پشتیبان‌گیری و بازیابی خودکار TimescaleDB و ارسال هشدارهای امنیتی به کانال‌های خارجی (ربات تلگرام و Webhook)

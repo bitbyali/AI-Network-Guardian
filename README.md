@@ -223,7 +223,23 @@ Then access: `http://127.0.0.1:8080`
 
 ### 🔧 Next Steps (Node / Monitoring Agent Deployment):
 
-Provision a node in **Monitored Nodes → Register Node** to obtain its `SERVER_ID` and one-time `agk_...` token, then deploy the unprivileged `ainguard-agent` on your Linux or PasarGuard VPN server (full guide in [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md)):
+Deploy the unprivileged Zero-Log `ainguard-agent` on any Linux, PasarGuard, Xray, WireGuard, or OpenVPN node using the interactive one-click node installer (full manual & production reference in [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md)):
+
+**One-Click Node Installer (Linux / PasarGuard VPN Nodes — Recommended):**
+```bash
+sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-node.sh)
+```
+*(Or from a cloned checkout: `sudo ./scripts/install-node.sh`)*
+
+What [`scripts/install-node.sh`](./scripts/install-node.sh) automates:
+- Creates the locked-down unprivileged `ainguard-agent` system user (`NO root` runtime, `NO Scapy`, `NO CAP_NET_RAW`) and installs `/opt/ainguard-agent/venv`
+- Writes credentials with strict `0600` permissions and safe single-quote escaping to both editable `./.env` and `/etc/ainguard/agent.env` (owned by `ainguard-agent`)
+- Installs, enables, and restarts the hardened `ainguard-agent.service` systemd unit when systemd is present
+- Prints a complete **Node Connection & Main Panel Summary** block at the end showing the exact **Node Slug**, **Node Server ID (UUID)**, **Node IP / Endpoint reference**, **Main Panel URL**, **Ingest Endpoint URL** (`/api/v1/ingest/metrics`), **Agent Token (`agk_...`)**, **env file paths**, and **systemd service status**
+- Keeps node credentials editable later directly in `./.env` — apply updates anytime via `sudo ./scripts/install-node.sh --sync-env`
+
+<details>
+<summary><strong>Manual Step-by-Step Node Setup (click to expand)</strong></summary>
 
 ```bash
 # 1. Create dedicated unprivileged user & directories (NO root, NO CAP_NET_RAW)
@@ -244,6 +260,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now ainguard-agent.service
 ```
 
+</details>
+
 ---
 
 # 🧭 Roadmap
@@ -255,8 +273,8 @@ sudo systemctl enable --now ainguard-agent.service
 **⚡ Panel TLS Automation & Lifecycle CLI**
 - Building on the interactive [`scripts/install-panel.sh`](./scripts/install-panel.sh) bootstrapper with automated ACME/TLS 1.3 certificate provisioning and an integrated host management CLI (`status`, `update`, `rotate-secrets`)
 
-**🛰️ One-Click Node / Agent Deployment**
-- Automated single-command installer for Linux & PasarGuard VPN nodes featuring guided enrollment, strict `0600` credential provisioning, and hardened `systemd` unit setup
+**🛰️ Signed Agent Auto-Enrollment & OTA Updates**
+- Extending [`scripts/install-node.sh`](./scripts/install-node.sh) with short-lived one-time enrollment tokens from the Main Panel and checksum-verified agent self-update commands
 
 **🔗 Streamlined Multi-Node Management & Integrations**
 - Guided one-step node onboarding directly from the dashboard, production ML threshold calibration on live VPN traffic, automated TimescaleDB backup/restore tooling, and external incident notification channels (Telegram Bot & signed Webhooks)
