@@ -5,7 +5,6 @@
 # Usage: bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install.sh)
 # ==============================================================================
 
-set -Eeuo pipefail
 umask 077
 
 REPO_URL="https://github.com/bitbyali/ai-network-guardian.git"
@@ -160,8 +159,8 @@ prompt_admin_credentials() {
   read -r -p "Username (3-64): " ADMIN_USER
   read -r -s -p "Password (8-128): " ADMIN_PASS; printf '\n'
   read -r -s -p "Confirm: " ADMIN_CONF; printf '\n'
-  [[ "$ADMIN_PASS" == "$ADMIN_CONF" ]] || die "Passwords mismatch."
-  [[ ${#ADMIN_PASS} -ge 8 && ${#ADMIN_PASS} -le 128 ]] || die "Bad password length."
+  if [[ "$ADMIN_PASS" != "$ADMIN_CONF" ]]; then die "Passwords mismatch."; fi
+  if [[ ${#ADMIN_PASS} -lt 8 || ${#ADMIN_PASS} -gt 128 ]]; then die "Bad password length."; fi
 }
 
 # ---------------------------------------------------------
@@ -232,7 +231,7 @@ do_cert_settings() {
   case "$cert_choice" in
     1)
       read -r -p "Enter domain for SSL: " CERT_DOMAIN || return
-      [[ -z "$CERT_DOMAIN" ]] && die "Domain cannot be empty."
+      if [[ -z "$CERT_DOMAIN" ]]; then die "Domain cannot be empty."; fi
       if ! command -v certbot >/dev/null 2>&1; then
         install_pkg certbot || warn "certbot install failed."
         install_pkg python3-certbot-nginx 2>/dev/null || true
@@ -262,7 +261,7 @@ do_cert_settings() {
       ;;
     3)
       read -r -p "Enter new domain: " NEW_DOMAIN || return
-      [[ -z "$NEW_DOMAIN" ]] && return
+      if [[ -z "$NEW_DOMAIN" ]]; then return; fi
       if command -v certbot >/dev/null 2>&1; then
         certbot certonly --nginx -d "$NEW_DOMAIN" --non-interactive --agree-tos --force-renewal --email "admin@$NEW_DOMAIN" 2>/dev/null || \
         certbot certonly --standalone -d "$NEW_DOMAIN" --non-interactive --agree-tos --force-renewal --email "admin@$NEW_DOMAIN" 2>/dev/null || \
@@ -287,7 +286,7 @@ do_install_agent() {
   read -r -p "Backend URL: " BACKEND || return
   read -r -p "Server ID [node-local-01]: " SID; SID="${SID:-node-local-01}"
   read -r -s -p "Agent Token (blank=generate): " TOK; printf '\n'
-  [[ -z "$TOK" ]] && TOK="agk_$(generate_secret)"
+  if [[ -z "$TOK" ]]; then TOK="agk_$(generate_secret)"; fi
 
   sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${BACKEND}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${BACKEND}" >> "$ENV_FILE"
   sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${SID}" >> "$ENV_FILE"
