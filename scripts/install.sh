@@ -94,10 +94,10 @@ get_env_unquoted() {
           v = substr(line, eq + 1)
           gsub(/^[[:space:]]+|[[:space:]]+$/, "", v)
           if (length(v) >= 2 && substr(v, 1, 1) == "\047" && substr(v, length(v), 1) == "\047") {
-            v = substr(line, 2, length(v) - 2)
+            v = substr(v, 2, length(v) - 2)
             gsub(/\\\047/, "\047", v)
           } else if (length(v) >= 2 && substr(v, 1, 1) == "\"" && substr(v, length(v), 1) == "\"") {
-            v = substr(line, 2, length(v) - 2)
+            v = substr(v, 2, length(v) - 2)
           }
           val = v
           found = 1
