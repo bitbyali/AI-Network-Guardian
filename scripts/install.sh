@@ -5,6 +5,7 @@
 # ==============================================================================
 
 umask 077
+export LC_ALL=C
 
 REPO_URL="https://github.com/bitbyali/AI-Network-Guardian.git"
 CLONE_DIR="${AINGUARD_INSTALL_DIR:-ai-network-guardian}"
