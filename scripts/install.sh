@@ -550,11 +550,20 @@ do_update_panel() {
     warn "No existing .env found in $PROJECT_DIR. Run option 1 (Install Fresh Panel) first."
     return 1
   fi
-  info "Pulling latest updates from repository..."
-  if git fetch --all --prune >/dev/null 2>&1 && git pull --ff-only; then
-    ok "Repository updated to $(git rev-parse --short HEAD 2>/dev/null || echo latest)."
-  else
-    warn "git pull skipped or local changes present; rebuilding local checkout."
+  if [[ "${AINGUARD_POST_PULL:-0}" != "1" ]]; then
+    local prev_head new_head
+    prev_head="$(git rev-parse HEAD 2>/dev/null || echo none)"
+    info "Pulling latest updates from repository..."
+    if git fetch --all --prune >/dev/null 2>&1 && git pull --ff-only; then
+      new_head="$(git rev-parse HEAD 2>/dev/null || echo none)"
+      ok "Repository updated to $(git rev-parse --short HEAD 2>/dev/null || echo latest)."
+      if [[ "$prev_head" != "$new_head" && -f "${PROJECT_DIR}/scripts/install.sh" ]]; then
+        chmod 755 "${PROJECT_DIR}/scripts/install.sh" 2>/dev/null || true
+        AINGUARD_POST_PULL=1 exec bash "${PROJECT_DIR}/scripts/install.sh" --resume-update
+      fi
+    else
+      warn "git pull skipped or local changes present; rebuilding local checkout."
+    fi
   fi
 
   # Sync default 30-day TimescaleDB metric retention in .env if previously set to 10
@@ -905,5 +914,11 @@ main_menu() {
     read -r _ || exit 0
   done
 }
+
+if [[ "${1:-}" == "--resume-update" ]]; then
+  do_update_panel
+  printf '\n%sPress Enter to return to menu...%s\n' "$C_CYAN" "$C_RESET"
+  read -r _ || exit 0
+fi
 
 main_menu
