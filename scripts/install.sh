@@ -49,17 +49,18 @@ if ! docker compose version >/dev/null 2>&1; then info "Installing Docker Compos
 ok "Docker and Compose ready."
 
 # ---------------------------------------------------------
-# Resolve project directory
+# Resolve project directory (ABSOLUTE PATH)
 # ---------------------------------------------------------
 if [[ -f "./docker-compose.yml" ]]; then
   PROJECT_DIR="$(pwd)"
 elif [[ -d "$CLONE_DIR" && -f "$CLONE_DIR/docker-compose.yml" ]]; then
-  PROJECT_DIR="$CLONE_DIR"; cd "$PROJECT_DIR" || die "cannot enter $CLONE_DIR"
+  PROJECT_DIR="$(cd "$CLONE_DIR" && pwd)"
 else
   info "Cloning repository..."
   git clone "$REPO_URL" "$CLONE_DIR" 2>&1 || die "git clone failed."
-  PROJECT_DIR="$CLONE_DIR"; cd "$PROJECT_DIR" || die "cannot enter $CLONE_DIR"
+  PROJECT_DIR="$(cd "$CLONE_DIR" && pwd)"
 fi
+cd "$PROJECT_DIR" || die "cannot enter $PROJECT_DIR"
 ENV_FILE="${PROJECT_DIR}/.env"
 
 # ---------------------------------------------------------
@@ -159,7 +160,7 @@ setup_env() {
     sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=false/" "$ENV_FILE"
     sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"http://${IP}:8080\",\"http://127.0.0.1:8080\"]#" "$ENV_FILE"
   fi
-  ok ".env configured."
+  ok ".env configured at $ENV_FILE"
 }
 
 do_build() {
@@ -167,6 +168,20 @@ do_build() {
   docker compose up -d --build
   local ms; ms=$(docker inspect -f '{{.State.ExitCode}}' ainguard-migrate 2>/dev/null || echo unknown)
   [[ "$ms" == "0" ]] && ok "Migration OK." || warn "Migration exited: $ms"
+}
+
+check_panel_health() {
+  local tries=0
+  while [[ $tries -lt 30 ]]; do
+    if curl -sf "http://127.0.0.1:8000/api/v1/health" >/dev/null 2>&1; then
+      ok "Panel backend is responding."
+      return 0
+    fi
+    tries=$((tries + 1))
+    sleep 2
+  done
+  warn "Panel backend not responding yet. Check: docker compose logs backend"
+  return 1
 }
 
 do_certs() {
@@ -204,7 +219,7 @@ do_certs() {
   esac
 }
 
-do_agent() {
+do_install_agent() {
   printf '\n%s--- Monitoring Agent ---%s\n' "$C_BOLD" "$C_RESET"
   read -r -p "Backend URL: " BE || return
   read -r -p "Server ID [node-local-01]: " SID; SID="${SID:-node-local-01}"
@@ -226,6 +241,7 @@ do_fresh_install() {
   prompt_admin
   setup_env
   do_build
+  check_panel_health
 
   printf '\n%s--- SSL ---%s\n' "$C_BOLD" "$C_RESET"
   read -r -p "Install SSL now? [y/N]: " ws
@@ -258,7 +274,7 @@ print_summary() {
   printf '%s=================================================================%s\n' "$C_GREEN" "$C_RESET"
   printf '  🌐 Panel : %s\n' "${ACCESS:-http://127.0.0.1:8080}"
   printf '  👤 User  : %s\n' "${ADMIN_USER:-N/A}"
-  printf '  🔐 Env   : %s/.env\n' "$PROJECT_DIR"
+  printf '  🔐 Env   : %s\n' "$ENV_FILE"
   printf '\nLogs: docker compose logs -f\n\n'
 }
 
