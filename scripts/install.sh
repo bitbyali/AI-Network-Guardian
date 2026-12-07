@@ -278,19 +278,25 @@ do_fresh_install() {
     fi
   fi
 
-  # --- Auto-install monitoring agent with defaults (no questions) ---
-  AUTO_BE="${ACCESS:-http://127.0.0.1:8080}"
-  AUTO_SID="node-$(hostname -s 2>/dev/null || echo local)"
-  AUTO_TOK="agk_$(generate_secret)"
+  # --- Optional monitoring agent on this server ---
+  printf '\n%s--- Monitoring Agent (Node) on this server ---%s\n' "$C_BOLD" "$C_RESET"
+  read -r -p "Install local agent on this server? [y/N]: " wa
+  if [[ "$wa" == "y" || "$wa" == "Y" ]]; then
+    DEFAULT_BE="${ACCESS:-http://127.0.0.1:8080}"
+    read -r -p "Backend URL [$DEFAULT_BE]: " BE; BE="${BE:-$DEFAULT_BE}"
+    read -r -p "Server ID [node-$(hostname -s 2>/dev/null || echo local)]: " SID; SID="${SID:-node-$(hostname -s 2>/dev/null || echo local)}"
+    read -r -s -p "Agent Token (blank=generate): " TOK; printf '\n'
+    [[ -z "$TOK" ]] && TOK="agk_$(generate_secret)"
 
-  sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${AUTO_BE}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${AUTO_BE}" >> "$ENV_FILE"
-  sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${AUTO_SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${AUTO_SID}" >> "$ENV_FILE"
-  sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${AUTO_TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${AUTO_TOK}" >> "$ENV_FILE"
+    sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${BE}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${BE}" >> "$ENV_FILE"
+    sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${SID}" >> "$ENV_FILE"
+    sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${TOK}" >> "$ENV_FILE"
 
-  export AINGUARD_BACKEND_URL="$AUTO_BE" AINGUARD_SERVER_ID="$AUTO_SID" AINGUARD_AGENT_TOKEN="$AUTO_TOK" AINGUARD_NONINTERACTIVE_STDIN=1
-  info "Auto-installing monitoring agent (Backend: $AUTO_BE, Server ID: $AUTO_SID)..."
-  sudo bash scripts/install-node.sh --sync-env || warn "Agent auto-install had issues."
-  ok "Auto agent configured for $AUTO_BE."
+    export AINGUARD_BACKEND_URL="$BE" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
+    info "Installing monitoring agent (Backend: $BE, Server ID: $SID)..."
+    sudo bash scripts/install-node.sh --sync-env || warn "Agent install had issues."
+    ok "Agent configured for $BE."
+  fi
 
   print_summary
 }
