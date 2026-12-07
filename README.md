@@ -79,7 +79,7 @@
 
 **📊 Real-Time Fleet Telemetry & Outage Reporting**
 - **Live SSE Streaming:** Instant metric updates streamed via Redis Pub/Sub and unbuffered Nginx Server-Sent Events (`/api/v1/stream/events`).
-- **TimescaleDB Hypertable Analytics:** Multi-resolution `time_bucket` aggregation (`10s`, `1m`, `5m`, `1h`), hourly and daily node throughput summaries, automated `7-day` columnar compression, and `10-day` raw metric retention.
+- **TimescaleDB Hypertable Analytics:** Multi-resolution `time_bucket` aggregation (`10s`, `1m`, `5m`, `1h`, `6h`, `1d`), hourly/daily/30-day node throughput summaries, automated `7-day` columnar compression, and **`30-day` full metric retention** on the main server.
 - **Automated Outage Windows & Resource Maxima:** Background heartbeat watchdog automatically records node downtime intervals (`server_outage_windows`) and tracks per-server peak utilization (`server_resource_max`) with `90%` compute/storage thresholds and `1.5x` rolling 60-minute network spike detection.
 - **Telegram-Ready Reporting API:** Structured JSON endpoints (`/api/v1/reports/telegram/*`) and one-click JSON export in the dashboard for external bot integration.
 
@@ -95,7 +95,7 @@
 |-------|------------|
 | Frontend | React 18, TypeScript, Vite, Tailwind CSS, `i18next` + `react-i18next`, Recharts, Framer Motion, TanStack Query |
 | Backend | Python 3.11+, FastAPI (async), Pydantic v2, SQLAlchemy 2.0 (`asyncpg`), Alembic |
-| Database | PostgreSQL 16 + TimescaleDB (hypertables, `time_bucket`, 7d compression, 10d retention) |
+| Database | PostgreSQL 16 + TimescaleDB (hypertables, `time_bucket`, 7d compression, 30d retention) |
 | Cache / Realtime | Redis 7 (login rate limiting, HMAC nonce replay cache, SSE Pub/Sub) |
 | Monitoring Agent | Standalone Python package (`psutil`, `httpx`, `pydantic`) + hardened `systemd` unit |
 | Edge / Infra | Docker, Docker Compose, unprivileged Nginx (`UID 101`, TLS 1.3, HSTS, CSP, unbuffered SSE) |
@@ -117,7 +117,7 @@ ai-network-guardian/
 │   ├── app/
 │   │   ├── api/v1/             # health, auth, servers, ingest, metrics, reporting, sse
 │   │   ├── core/               # config, security (Argon2id, JWT, AES-GCM), hmac_auth, rate_limit, audit, anonymizer
-│   │   ├── db/                 # Async SQLAlchemy engine, Redis session, Alembic migrations (0001..0008)
+│   │   ├── db/                 # Async SQLAlchemy engine, Redis session, Alembic migrations (0001..0009)
 │   │   ├── models/             # ORM models: user, server, metric, reporting, audit_log
 │   │   ├── schemas/            # Pydantic v2 schemas: auth, server, metric, reporting
 │   │   ├── cli.py              # Idempotent admin seeding & credential sync
@@ -166,7 +166,8 @@ All endpoints are served under `/api/v1`:
 | `POST /api/v1/servers` | Provision new node & return one-time `agk_` token | RBAC (`admin`) + CSRF |
 | `GET /api/v1/servers/{server_id}` | Inspect single node metadata | RBAC (`admin`, `operator`, `viewer`) |
 | `POST /api/v1/servers/{server_id}/rotate-secret` | Rotate node HMAC token atomically | RBAC (`admin`) + CSRF |
-| `GET /api/v1/servers/{server_id}/metrics` | TimescaleDB `time_bucket` series (`10s`, `1m`, `5m`, `1h`) | RBAC (`admin`, `operator`, `viewer`) |
+| `GET /api/v1/servers/fleet/metrics` | Fleet-wide aggregated historical series (up to 30 days) | RBAC (`admin`, `operator`, `viewer`) |
+| `GET /api/v1/servers/{server_id}/metrics` | Per-server `time_bucket` series (`10s`..`1d`, up to 30 days) | RBAC (`admin`, `operator`, `viewer`) |
 | `POST /api/v1/ingest/metrics` | Zero-Log agent telemetry ingestion (`202 Accepted`) | Agent `HMAC-SHA256` |
 | `GET /api/v1/reports/outages` | Recorded node outage windows (`ongoing` / `resolved`) | RBAC (`admin`, `operator`, `viewer`) |
 | `GET /api/v1/reports/resource-maxima` | Per-node peak CPU, RAM, Disk & Network records | RBAC (`admin`, `operator`, `viewer`) |

@@ -4,6 +4,7 @@ import { apiFetch } from "../lib/api";
 import type {
   BucketInterval,
   FleetHealthReport,
+  FleetMetricSeriesResponse,
   MetricSeriesResponse,
   ServerCreatePayload,
   ServerProvisionedResponse,
@@ -41,7 +42,18 @@ export function useServerMetrics(
         `/api/v1/servers/${serverId}/metrics?bucket=${bucket}&lookback_minutes=${lookbackMinutes}`,
       ),
     enabled: Boolean(serverId),
-    refetchInterval: 10_000,
+    refetchInterval: lookbackMinutes <= 60 ? 10_000 : 30_000,
+  });
+}
+
+export function useFleetMetrics(bucket: BucketInterval, lookbackMinutes = 60) {
+  return useQuery({
+    queryKey: ["fleet-metrics", bucket, lookbackMinutes],
+    queryFn: () =>
+      apiFetch<FleetMetricSeriesResponse>(
+        `/api/v1/servers/fleet/metrics?bucket=${bucket}&lookback_minutes=${lookbackMinutes}`,
+      ),
+    refetchInterval: lookbackMinutes <= 60 ? 15_000 : 30_000,
   });
 }
 

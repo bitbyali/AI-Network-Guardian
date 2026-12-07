@@ -79,4 +79,11 @@ class MetricBucketPoint(BaseModel):
 class MetricSeriesResponse(BaseModel):
     server_id: uuid.UUID
     bucket_interval: str
+    lookback_minutes: int = 60
+    points: list[MetricBucketPoint]
+
+
+class FleetMetricSeriesResponse(BaseModel):
+    bucket_interval: str
+    lookback_minutes: int
     points: list[MetricBucketPoint]

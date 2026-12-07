@@ -407,12 +407,18 @@ setup_env() {
 
 do_build() {
   ensure_repo_permissions
-  info "Building and starting stack..."
+  info "Building images..."
+  local compose_args=(-f docker-compose.yml)
   if is_prod_ssl_configured; then
-    run_compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build || die "Docker Compose build/startup failed."
-  else
-    run_compose up -d --build || die "Docker Compose build/startup failed."
+    compose_args=(-f docker-compose.yml -f docker-compose.prod.yml)
   fi
+
+  run_compose "${compose_args[@]}" build || die "Docker Compose build failed."
+  # Remove any previous one-shot migrate container so new Alembic migrations always execute
+  run_docker rm -f ainguard-migrate 2>/dev/null || true
+
+  info "Starting and updating services (preserving database volumes)..."
+  run_compose "${compose_args[@]}" up -d || die "Docker Compose startup failed."
 
   local ms
   ms="$(run_docker inspect -f '{{.State.ExitCode}}' ainguard-migrate 2>/dev/null || echo unknown)"
@@ -545,13 +551,36 @@ do_update_panel() {
     return 1
   fi
   info "Pulling latest updates from repository..."
-  git pull --ff-only 2>/dev/null || warn "git pull skipped or local changes present; rebuilding local checkout."
+  if git fetch --all --prune >/dev/null 2>&1 && git pull --ff-only; then
+    ok "Repository updated to $(git rev-parse --short HEAD 2>/dev/null || echo latest)."
+  else
+    warn "git pull skipped or local changes present; rebuilding local checkout."
+  fi
+
+  # Sync default 30-day TimescaleDB metric retention in .env if previously set to 10
+  local cur_ret
+  cur_ret="$(get_env_unquoted "METRICS_RETENTION_DAYS" "$ENV_FILE")"
+  if [[ -z "$cur_ret" || "$cur_ret" == "10" ]]; then
+    set_env_raw "METRICS_RETENTION_DAYS" "30" "$ENV_FILE"
+  fi
+
   do_build
   if is_prod_ssl_configured; then
     check_panel_health "https://127.0.0.1/api/v1/health"
   else
     check_panel_health "http://127.0.0.1:8080/api/v1/health"
   fi
+
+  # Upgrade local monitoring agent package in-place if active on this server
+  if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet ainguard-agent.service 2>/dev/null; then
+    if [[ -x "/opt/ainguard-agent/venv/bin/pip" ]]; then
+      info "Updating local ainguard-agent package..."
+      run_priv /opt/ainguard-agent/venv/bin/pip install --quiet --upgrade --force-reinstall --no-deps "${PROJECT_DIR}/agent" && \
+      run_priv systemctl restart ainguard-agent.service && \
+      ok "Local monitoring agent updated and restarted."
+    fi
+  fi
+
   ADMIN_USER="$(get_env_unquoted "ADMIN_USERNAME" "$ENV_FILE")"
   local cors
   cors="$(get_env_unquoted "CORS_ORIGINS" "$ENV_FILE")"

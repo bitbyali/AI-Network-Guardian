@@ -36,7 +36,16 @@
     "liveStreamTitle": "Live SSE Telemetry Feed",
     "waitingEvents": "Listening for live agent HMAC ingestions...",
     "fleetHealth": "Node Status Matrix",
-    "viewDetails": "Inspect Telemetry"
+    "viewDetails": "Inspect Telemetry",
+    "retentionBadge": "30-Day Persisted History"
+  },
+  "ranges": {
+    "15m": "15m",
+    "1h": "1h",
+    "6h": "6h",
+    "24h": "24h",
+    "7d": "7 Days",
+    "30d": "30 Days"
   },
   "servers": {
     "title": "Monitored VPN & Linux Nodes",
@@ -47,6 +56,7 @@
     "liveThroughput": "Live throughput",
     "hourlyThroughput": "Hourly avg throughput",
     "dailyThroughput": "Daily avg throughput",
+    "monthlyThroughput": "30-Day avg throughput",
     "colNode": "Node / Slug",
     "colAlias": "LLM Alias",
     "colStack": "VPN Stack",
@@ -75,9 +85,14 @@
   },
   "details": {
     "backToServers": "Back to Nodes",
+    "rangeLabel": "Time Window",
     "bucketLabel": "Resolution",
+    "retentionSubtitle": "30-day persisted TimescaleDB telemetry (CPU, RAM, Disk & Network)",
     "cpuRamChart": "CPU & Memory Utilization (%)",
+    "cpuRamDiskChart": "CPU, RAM & Disk Utilization (%)",
     "bandwidthChart": "Network Throughput (RX / TX)",
+    "avgPeakSummary": "Avg {{avg}} · Peak {{peak}}",
+    "volumeSummary": "Est. traffic: {{volume}}",
     "noMetrics": "No TimescaleDB buckets in selected window yet.",
     "allowedUnits": "Allowlisted Systemd Units",
     "noUnits": "No systemd units configured",

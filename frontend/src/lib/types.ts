@@ -1,6 +1,7 @@
 export type UserRole = "admin" | "operator" | "viewer";
 export type ServerStatus = "provisioning" | "online" | "degraded" | "offline";
-export type BucketInterval = "10s" | "1m" | "5m" | "1h";
+export type BucketInterval = "10s" | "1m" | "5m" | "1h" | "6h" | "1d";
+export type TimeRangeKey = "15m" | "1h" | "6h" | "24h" | "7d" | "30d";
 export type SupportedLocale = "en" | "fa";
 
 export interface UserProfile {
@@ -61,6 +62,13 @@ export interface MetricBucketPoint {
 export interface MetricSeriesResponse {
   server_id: string;
   bucket_interval: BucketInterval;
+  lookback_minutes?: number;
+  points: MetricBucketPoint[];
+}
+
+export interface FleetMetricSeriesResponse {
+  bucket_interval: BucketInterval;
+  lookback_minutes: number;
   points: MetricBucketPoint[];
 }
 

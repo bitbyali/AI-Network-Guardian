@@ -149,7 +149,7 @@ async def test_hmac_ingest_replay_skew_zerolog_and_hypertable_query(
     )
     assert bu_resp.status_code == 422
 
-    # 8. Query historical metrics via TimescaleDB time_bucket() & verify reporting maxima
+    # 8. Query historical metrics via TimescaleDB time_bucket() (including 30-day window & fleet aggregation)
     series_resp = await client.get(
         f"/api/v1/servers/{server_id}/metrics?bucket=1m&lookback_minutes=15"
     )
@@ -158,6 +158,18 @@ async def test_hmac_ingest_replay_skew_zerolog_and_hypertable_query(
     assert series["server_id"] == server_id
     assert len(series["points"]) >= 1
     assert series["points"][0]["cpu_pct_avg"] == 24.5
+
+    monthly_resp = await client.get(
+        f"/api/v1/servers/{server_id}/metrics?bucket=6h&lookback_minutes=43200"
+    )
+    assert monthly_resp.status_code == 200
+    assert len(monthly_resp.json()["points"]) >= 1
+
+    fleet_resp = await client.get(
+        "/api/v1/servers/fleet/metrics?bucket=6h&lookback_minutes=43200"
+    )
+    assert fleet_resp.status_code == 200
+    assert len(fleet_resp.json()["points"]) >= 1
 
     maxima_resp = await client.get(f"/api/v1/reports/resource-maxima?server_id={server_id}")
     assert maxima_resp.status_code == 200

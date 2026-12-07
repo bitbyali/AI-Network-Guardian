@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     REDIS_SSE_CHANNEL: str = "ainguard:events:live"
 
     # TimescaleDB metric retention: older than this are dropped automatically
-    METRICS_RETENTION_DAYS: int = 10
+    METRICS_RETENTION_DAYS: int = 30
 
     # Resource threshold percentages (0-100)
     RESOURCE_CPU_THRESHOLD_PCT: float = 90.0

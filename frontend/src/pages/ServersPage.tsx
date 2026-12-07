@@ -46,10 +46,17 @@ export function ServerMetricCard({
   const { t } = useTranslation();
   const hourly = useServerMetrics(server.id, "5m", 60);
   const daily = useServerMetrics(server.id, "1h", 1440);
+  const monthly = useServerMetrics(server.id, "6h", 43200);
 
   const hourlyPoints = hourly.data?.points ?? [];
   const dailyPoints = daily.data?.points ?? [];
-  const lastBucket = hourlyPoints.length > 0 ? hourlyPoints[hourlyPoints.length - 1] : undefined;
+  const monthlyPoints = monthly.data?.points ?? [];
+  const lastBucket =
+    hourlyPoints.length > 0
+      ? hourlyPoints[hourlyPoints.length - 1]
+      : monthlyPoints.length > 0
+        ? monthlyPoints[monthlyPoints.length - 1]
+        : undefined;
 
   const cpu = liveEvent?.cpu_pct ?? lastBucket?.cpu_pct_avg ?? 0;
   const ram = liveEvent?.ram_pct ?? lastBucket?.ram_pct_avg ?? 0;
@@ -61,6 +68,7 @@ export function ServerMetricCard({
       : 0;
   const hourlyThroughput = avgThroughput(hourlyPoints);
   const dailyThroughput = avgThroughput(dailyPoints);
+  const monthlyThroughput = avgThroughput(monthlyPoints);
 
   return (
     <LuxuryCard className="flex flex-col gap-3">
@@ -135,6 +143,12 @@ export function ServerMetricCard({
           <span>{t("servers.dailyThroughput")}</span>
           <span dir="ltr" className="font-mono">
             {formatBandwidthBps(dailyThroughput)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <span>{t("servers.monthlyThroughput")}</span>
+          <span dir="ltr" className="font-mono text-gold-400">
+            {formatBandwidthBps(monthlyThroughput)}
           </span>
         </div>
       </div>

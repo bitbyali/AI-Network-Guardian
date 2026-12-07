@@ -36,7 +36,16 @@
     "liveStreamTitle": "جریان زنده تله‌متری (SSE)",
     "waitingEvents": "در انتظار دریافت داده‌های امضاشده HMAC از ایجنت‌ها...",
     "fleetHealth": "ماتریس وضعیت سرورها",
-    "viewDetails": "مشاهده جزئیات"
+    "viewDetails": "مشاهده جزئیات",
+    "retentionBadge": "ذخیره‌سازی ۳۰ روزه سرور اصلی"
+  },
+  "ranges": {
+    "15m": "۱۵ دقیقه",
+    "1h": "۱ ساعت",
+    "6h": "۶ ساعت",
+    "24h": "۲۴ ساعت",
+    "7d": "۷ روز",
+    "30d": "۳۰ روز"
   },
   "servers": {
     "title": "سرورهای لینوکس و VPN تحت پایش",
@@ -47,6 +56,7 @@
     "liveThroughput": "پهنای باند لحظه‌ای",
     "hourlyThroughput": "میانگین ساعتی ترافیک",
     "dailyThroughput": "میانگین روزانه ترافیک",
+    "monthlyThroughput": "میانگین ۳۰ روزه ترافیک",
     "colNode": "سرور / شناسه",
     "colAlias": "نام مستعار LLM",
     "colStack": "پشته VPN",
@@ -75,9 +85,14 @@
   },
   "details": {
     "backToServers": "بازگشت به فهرست سرورها",
-    "bucketLabel": "بازه تجمیع",
+    "rangeLabel": "بازه زمانی",
+    "bucketLabel": "دقت تجمیع",
+    "retentionSubtitle": "تاریخچه ذخیره‌شده ۳۰ روزه مصرف پردازنده، رم، دیسک و ترافیک شبکه روی سرور اصلی",
     "cpuRamChart": "مصرف پردازنده و حافظه (%)",
+    "cpuRamDiskChart": "مصرف پردازنده، رم و دیسک (%)",
     "bandwidthChart": "گذردگی ترافیک شبکه (دریافت / ارسال)",
+    "avgPeakSummary": "میانگین {{avg}} · بیشینه {{peak}}",
+    "volumeSummary": "حجم ترافیک بازه: {{volume}}",
     "noMetrics": "هنوز داده‌ای در بازه زمانی انتخاب‌شده ثبت نشده است.",
     "allowedUnits": "وضعیت سرویس‌های مجاز Systemd",
     "noUnits": "سرویسی تعریف نشده است",

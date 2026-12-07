@@ -22,32 +22,49 @@ export interface SeriesConfig {
 
 interface TelemetryAreaChartProps<T extends object> {
   title: string;
+  subtitle?: string;
   data: T[];
   timeKey: keyof T & string;
   series: SeriesConfig[];
   emptyMessage: string;
+  xAxisMode?: "shortTime" | "shortDate";
+  yAxisFormatter?: (val: number) => string;
 }
 
 export function TelemetryAreaChart<T extends object>({
   title,
+  subtitle,
   data,
   timeKey,
   series,
   emptyMessage,
+  xAxisMode,
+  yAxisFormatter,
 }: TelemetryAreaChartProps<T>) {
   const { i18n } = useTranslation();
   const locale: SupportedLocale = i18n.language === "fa" ? "fa" : "en";
   const tooltipDir = locale === "fa" ? "rtl" : "ltr";
 
+  let effectiveXMode: "shortTime" | "shortDate" = xAxisMode ?? "shortTime";
+  if (!xAxisMode && data.length >= 2) {
+    const firstTs = Date.parse(String((data[0] as Record<string, unknown>)[timeKey] ?? ""));
+    const lastTs = Date.parse(
+      String((data[data.length - 1] as Record<string, unknown>)[timeKey] ?? ""),
+    );
+    if (!Number.isNaN(firstTs) && !Number.isNaN(lastTs) && Math.abs(lastTs - firstTs) > 86_400_000) {
+      effectiveXMode = "shortDate";
+    }
+  }
+
   return (
-    <RtlSafeChartContainer title={title}>
+    <RtlSafeChartContainer title={title} subtitle={subtitle}>
       {data.length === 0 ? (
         <div className="flex h-full items-center justify-center text-xs text-slate-500">
           {emptyMessage}
         </div>
       ) : (
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+          <AreaChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
             <defs>
               {series.map((s) => (
                 <linearGradient
@@ -66,12 +83,19 @@ export function TelemetryAreaChart<T extends object>({
             <CartesianGrid stroke="rgba(255,255,255,0.05)" strokeDasharray="3 3" />
             <XAxis
               dataKey={timeKey}
-              tickFormatter={(val: string) => formatTimestamp(val, locale, "shortTime")}
+              tickFormatter={(val: string) => formatTimestamp(val, locale, effectiveXMode)}
               stroke="#64748b"
               fontSize={11}
               tickLine={false}
+              minTickGap={24}
             />
-            <YAxis stroke="#64748b" fontSize={11} tickLine={false} width={46} />
+            <YAxis
+              stroke="#64748b"
+              fontSize={11}
+              tickLine={false}
+              width={yAxisFormatter ? 66 : 46}
+              tickFormatter={yAxisFormatter}
+            />
             <Tooltip
               content={({ active, payload, label }) => {
                 if (!active || !payload || payload.length === 0) {

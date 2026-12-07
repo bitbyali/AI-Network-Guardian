@@ -12,7 +12,7 @@
 
 ## 2. Database & TimescaleDB Design
 
-- **Hypertable (`server_metrics`):** Partitioned by 1-day range chunks on `ts`, composite PK `(ts, server_id)`, automated columnar compression after `7 days` segmented by `server_id`, and raw metric retention of `10 days`.
+- **Hypertable (`server_metrics`):** Partitioned by 1-day range chunks on `ts`, composite PK `(ts, server_id)`, automated columnar compression after `7 days` segmented by `server_id`, and persisted metric retention of `30 days`.
 - **Relational Tables:**
   - `users` & `refresh_tokens`: Argon2id operator accounts, RBAC roles (`admin`, `operator`, `viewer`), and SHA-256 hashed single-use refresh tokens.
   - `servers`: Monitored nodes with `opaque_alias` (`node-eu-01`), allowlisted `systemd` units, and `AES-256-GCM` envelope-encrypted `SHA-256` agent signing keys.

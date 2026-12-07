@@ -81,7 +81,7 @@
 
 **📊 تله‌متری زنده و گزارش‌گیری هوشمند ناوگان**
 - **استریم زنده SSE:** نمایش لحظه‌ای مصرف منابع و ترافیک سرورها از طریق Redis Pub/Sub و پراکسی بدون بافر Nginx (`/api/v1/stream/events`).
-- **تحلیل سری زمانی با TimescaleDB:** نمودارهای چندبازه (`10s`، `1m`، `5m`، `1h`)، محاسبه میانگین ترافیک ساعتی و روزانه هر نود، فشرده‌سازی خودکار ۷روزه و نگهداری بهینه ۱۰روزه داده‌های خام.
+- **تحلیل سری زمانی ۳۰ روزه با TimescaleDB:** نمودارهای چندبازه (`۱۵ دقیقه` تا **`۳۰ روز`** با دقت‌های `10s`, `1m`, `5m`, `1h`, `6h`, `1d`) برای پردازنده، رم، دیسک و شبکه، محاسبه میانگین ترافیک ساعتی، روزانه و ۳۰ روزه هر نود، فشرده‌سازی خودکار ۷روزه و **نگهداری کامل ۳۰روزه داده‌ها** روی سرور اصلی.
 - **ثبت خودکار قطعی‌ها و بیشینه مصرف منابع:** پایشگر پس‌زمینه (Heartbeat Watchdog) به‌صورت خودکار بازه‌های آفلاین شدن سرورها (`server_outage_windows`) و بیشترین مصرف ثبت‌شده هر سرور (`server_resource_max`) را به همراه زمان عبور از آستانه (`۹۰٪` پردازنده/حافظه/دیسک و جهش `۱.۵ برابری` ترافیک شبکه نسبت به میانگین ۶۰ دقیقه) ثبت می‌کند.
 - **خروجی استاندارد برای ربات تلگرام:** مسیرهای اختصاصی JSON (`/api/v1/reports/telegram/*`) و کپی یک‌کلیکی خروجی ساختاریافته در صفحه گزارش‌ها.
 
@@ -97,7 +97,7 @@
 |------|--------|
 | فرانت‌اند | React 18, TypeScript, Vite, Tailwind CSS, `i18next`, Recharts, Framer Motion, TanStack Query |
 | بک‌اند | Python 3.11+, FastAPI (async), Pydantic v2, SQLAlchemy 2.0 (`asyncpg`), Alembic |
-| دیتابیس | PostgreSQL 16 + TimescaleDB (هیپرتیبل، `time_bucket`، فشرده‌سازی ۷روزه، نگهداری ۱۰روزه) |
+| دیتابیس | PostgreSQL 16 + TimescaleDB (هیپرتیبل، `time_bucket`، فشرده‌سازی ۷روزه، نگهداری ۳۰روزه) |
 | کش و جریان زنده | Redis 7 (محدودیت نرخ ورود، کش ضدتکرار Nonce، انتشار رویدادهای SSE) |
 | ایجنت مانیتورینگ | پکیج مستقل پایتون (`psutil`, `httpx`, `pydantic`) + سرویس امن `systemd` |
 | زیرساخت و لبه شبکه | Docker, Docker Compose, Nginx غیرریشه (`UID 101`، TLS 1.3، HSTS، CSP، پشتیبانی SSE) |
@@ -119,7 +119,7 @@ ai-network-guardian/
 │   ├── app/
 │   │   ├── api/v1/             # health, auth, servers, ingest, metrics, reporting, sse
 │   │   ├── core/               # config, security, hmac_auth, rate_limit, audit, anonymizer
-│   │   ├── db/                 # اتصال async دیتابیس و مایگریشن‌های Alembic (0001 تا 0008)
+│   │   ├── db/                 # اتصال async دیتابیس و مایگریشن‌های Alembic (0001 تا 0009)
 │   │   ├── models/             # مدل‌های ORM: user, server, metric, reporting, audit_log
 │   │   ├── schemas/            # اسکیماهای Pydantic v2: auth, server, metric, reporting
 │   │   ├── cli.py              # ساخت و همگام‌سازی خودکار اکانت ادمین از روی .env
@@ -168,7 +168,8 @@ ai-network-guardian/
 | `POST /api/v1/servers` | ثبت سرور جدید و دریافت توکن یک‌بارمصرف `agk_` | نقش `admin` + CSRF |
 | `GET /api/v1/servers/{server_id}` | جزئیات یک سرور مشخص | نقش‌های `admin`, `operator`, `viewer` |
 | `POST /api/v1/servers/{server_id}/rotate-secret` | چرخش کلید HMAC ایجنت | نقش `admin` + CSRF |
-| `GET /api/v1/servers/{server_id}/metrics` | داده‌های سری زمانی (`10s`, `1m`, `5m`, `1h`) | نقش‌های `admin`, `operator`, `viewer` |
+| `GET /api/v1/servers/fleet/metrics` | سری زمانی تجمیعی کل ناوگان (تا ۳۰ روز) | نقش‌های `admin`, `operator`, `viewer` |
+| `GET /api/v1/servers/{server_id}/metrics` | داده‌های سری زمانی هر سرور (`10s` تا `1d` برای ۳۰ روز) | نقش‌های `admin`, `operator`, `viewer` |
 | `POST /api/v1/ingest/metrics` | دریافت تله‌متری امضاشده از ایجنت (`202 Accepted`) | امضای `HMAC-SHA256` ایجنت |
 | `GET /api/v1/reports/outages` | فهرست بازه‌های قطعی ثبت‌شده سرورها | نقش‌های `admin`, `operator`, `viewer` |
 | `GET /api/v1/reports/resource-maxima` | بیشینه مصرف CPU، RAM، دیسک و ترافیک شبکه | نقش‌های `admin`, `operator`, `viewer` |

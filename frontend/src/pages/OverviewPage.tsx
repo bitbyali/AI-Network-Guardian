@@ -1,4 +1,5 @@
 import { Activity, ArrowUpRight, Cpu, Radio, Server, Wifi } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
@@ -6,44 +7,82 @@ import { TelemetryAreaChart } from "../components/charts/TelemetryAreaChart";
 import { LuxuryCard } from "../components/ui/LuxuryCard";
 import { StatusBadge, SyntheticNodeBadge } from "../components/ui/StatusBadge";
 import { useLiveTelemetry } from "../hooks/useLiveTelemetry";
-import { useServersList } from "../hooks/useServers";
-import { formatBandwidthBps, formatTimestamp } from "../i18n/formatters";
-import type { SupportedLocale } from "../lib/types";
+import { useFleetMetrics, useServersList } from "../hooks/useServers";
+import { formatBandwidthBps, formatPercent, formatTimestamp } from "../i18n/formatters";
+import type { BucketInterval, SupportedLocale } from "../lib/types";
+
+type OverviewRangeKey = "1h" | "24h" | "7d" | "30d";
+
+const OVERVIEW_RANGES: Array<{
+  key: OverviewRangeKey;
+  bucket: BucketInterval;
+  lookbackMinutes: number;
+  xAxisMode: "shortTime" | "shortDate";
+}> = [
+  { key: "1h", bucket: "1m", lookbackMinutes: 60, xAxisMode: "shortTime" },
+  { key: "24h", bucket: "1h", lookbackMinutes: 1440, xAxisMode: "shortTime" },
+  { key: "7d", bucket: "1h", lookbackMinutes: 10080, xAxisMode: "shortDate" },
+  { key: "30d", bucket: "6h", lookbackMinutes: 43200, xAxisMode: "shortDate" },
+];
 
 export function OverviewPage() {
   const { t, i18n } = useTranslation();
   const locale: SupportedLocale = i18n.language === "fa" ? "fa" : "en";
+  const [rangeKey, setRangeKey] = useState<OverviewRangeKey>("24h");
+
+  const activeRange = OVERVIEW_RANGES.find((r) => r.key === rangeKey) ?? OVERVIEW_RANGES[1];
   const { data: servers = [] } = useServersList();
+  const { data: fleetSeries } = useFleetMetrics(activeRange.bucket, activeRange.lookbackMinutes);
   const { recentEvents, latestByServer } = useLiveTelemetry();
+
+  const fleetPoints = fleetSeries?.points ?? [];
+  const lastStoredBucket = fleetPoints.length > 0 ? fleetPoints[fleetPoints.length - 1] : undefined;
 
   const onlineCount = servers.filter((s) => s.status === "online").length;
   const latestList = Object.values(latestByServer);
-  const totalThroughput = latestList.reduce(
-    (acc, item) => acc + item.net_rx_bps + item.net_tx_bps,
-    0,
-  );
+
+  const totalThroughput =
+    latestList.length > 0
+      ? latestList.reduce((acc, item) => acc + item.net_rx_bps + item.net_tx_bps, 0)
+      : lastStoredBucket
+        ? lastStoredBucket.net_rx_bps_avg + lastStoredBucket.net_tx_bps_avg
+        : 0;
+
   const avgCpu =
     latestList.length > 0
       ? latestList.reduce((acc, item) => acc + item.cpu_pct, 0) / latestList.length
-      : 0;
+      : lastStoredBucket?.cpu_pct_avg ?? 0;
+
   const avgRam =
     latestList.length > 0
       ? latestList.reduce((acc, item) => acc + item.ram_pct, 0) / latestList.length
-      : 0;
-
-  const liveChartPoints = [...recentEvents]
-    .reverse()
-    .map((ev) => ({
-      ts: ev.ts,
-      cpu_pct: ev.cpu_pct,
-      ram_pct: ev.ram_pct,
-    }));
+      : lastStoredBucket?.ram_pct_avg ?? 0;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold text-slate-100">{t("overview.title")}</h1>
-        <p className="mt-1 text-xs text-slate-400">{t("overview.subtitle")}</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-slate-100">{t("overview.title")}</h1>
+          <p className="mt-1 text-xs text-slate-400">{t("overview.subtitle")}</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-obsidian-900 p-1">
+          <span className="px-2 text-xs text-slate-400">{t("details.rangeLabel")}:</span>
+          {OVERVIEW_RANGES.map((r) => (
+            <button
+              key={r.key}
+              type="button"
+              onClick={() => setRangeKey(r.key)}
+              className={`rounded-lg px-2.5 py-1 text-xs transition ${
+                rangeKey === r.key
+                  ? "bg-gold-500 font-semibold text-obsidian-950"
+                  : "text-slate-300 hover:bg-white/5"
+              }`}
+            >
+              {t(`ranges.${r.key}`)}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -91,13 +130,31 @@ export function OverviewPage() {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-2">
           <TelemetryAreaChart
-            title={t("details.cpuRamChart")}
-            data={liveChartPoints}
-            timeKey="ts"
-            emptyMessage={t("overview.waitingEvents")}
+            title={t("details.cpuRamDiskChart")}
+            subtitle={`${t(`ranges.${activeRange.key}`)} · ${t("overview.retentionBadge")}`}
+            data={fleetPoints}
+            timeKey="bucket"
+            xAxisMode={activeRange.xAxisMode}
+            emptyMessage={t("details.noMetrics")}
             series={[
-              { dataKey: "cpu_pct", label: t("details.cpu"), color: "#E2B96B" },
-              { dataKey: "ram_pct", label: t("details.ram"), color: "#38BDF8" },
+              {
+                dataKey: "cpu_pct_avg",
+                label: t("details.cpu"),
+                color: "#E2B96B",
+                formatter: formatPercent,
+              },
+              {
+                dataKey: "ram_pct_avg",
+                label: t("details.ram"),
+                color: "#38BDF8",
+                formatter: formatPercent,
+              },
+              {
+                dataKey: "disk_pct_avg",
+                label: t("details.disk"),
+                color: "#10B981",
+                formatter: formatPercent,
+              },
             ]}
           />
         </div>
