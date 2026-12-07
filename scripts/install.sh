@@ -149,7 +149,7 @@ prompt_domain_or_ip() {
     2) read -r -p "IP: " IP; ACCESS="http://$IP:8080"; USE_SSL=false;;
     *) die "Invalid selection.";;
   esac
-  [[ -z "${DOMAIN:-}" && -z "${IP:-}" ]] && die "Empty target."
+  if [[ -z "${DOMAIN:-}" && -z "${IP:-}" ]]; then die "Empty target."; fi
 }
 
 # ---------------------------------------------------------
