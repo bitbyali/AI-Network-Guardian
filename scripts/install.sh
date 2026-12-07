@@ -6,7 +6,7 @@
 
 umask 077
 
-REPO_URL="https://github.com/bitbyali/AI-Network-Guardian.git"
+REPO_URL="https://github.com/bitbyali/ai-network-guardian.git"
 CLONE_DIR="${AINGUARD_INSTALL_DIR:-ai-network-guardian}"
 
 C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_CYAN=$'\033[36m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_RED=$'\033[31m'
@@ -72,7 +72,7 @@ main_menu() {
     printf '\n%s%s=================================================================%s\n' "$C_BOLD" "$C_CYAN" "$C_RESET"
     printf '%s        AI Network Guardian — Interactive Manager%s\n' "$C_BOLD" "$C_RESET"
     printf '%s=================================================================%s\n\n' "$C_CYAN" "$C_RESET"
-    printf '  %s1.%s Install Fresh Panel\n' "$C_BOLD" "$C_RESET"
+    printf '  %s1.%s Install Fresh Panel (with auto agent)\n' "$C_BOLD" "$C_RESET"
     printf '  %s2.%s Update Existing Panel\n' "$C_BOLD" "$C_RESET"
     printf '  %s3.%s Certificate Settings (SSL / Certbot)\n' "$C_BOLD" "$C_RESET"
     printf '  %s4.%s Install Monitoring Agent (Node)\n' "$C_BOLD" "$C_RESET"
@@ -219,12 +219,26 @@ do_certs() {
   esac
 }
 
+# ---------------------------------------------------------
+# Agent installer (supports non-interactive via env vars)
+# ---------------------------------------------------------
 do_install_agent() {
-  printf '\n%s--- Monitoring Agent ---%s\n' "$C_BOLD" "$C_RESET"
-  read -r -p "Backend URL: " BE || return
-  read -r -p "Server ID [node-local-01]: " SID; SID="${SID:-node-local-01}"
-  read -r -s -p "Agent Token (blank=generate): " TOK; printf '\n'
-  [[ -z "$TOK" ]] && TOK="agk_$(generate_secret)"
+  # Non-interactive mode: use env vars if provided
+  if [[ "${AINGUARD_NONINTERACTIVE_STDIN:-0}" == "1" ]]; then
+    : "${AINGUARD_BACKEND_URL:?AINGUARD_BACKEND_URL is required for non-interactive agent install}"
+    : "${AINGUARD_SERVER_ID:?AINGUARD_SERVER_ID is required for non-interactive agent install}"
+    : "${AINGUARD_AGENT_TOKEN:?AINGUARD_AGENT_TOKEN is required for non-interactive agent install}"
+    BE="$AINGUARD_BACKEND_URL"
+    SID="$AINGUARD_SERVER_ID"
+    TOK="$AINGUARD_AGENT_TOKEN"
+    info "Non-interactive agent install: $BE / $SID"
+  else
+    printf '\n%s--- Monitoring Agent ---%s\n' "$C_BOLD" "$C_RESET"
+    read -r -p "Backend URL: " BE || return
+    read -r -p "Server ID [node-local-01]: " SID; SID="${SID:-node-local-01}"
+    read -r -s -p "Agent Token (blank=generate): " TOK; printf '\n'
+    [[ -z "$TOK" ]] && TOK="agk_$(generate_secret)"
+  fi
 
   sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${BE}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${BE}" >> "$ENV_FILE"
   sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${SID}" >> "$ENV_FILE"
@@ -232,9 +246,12 @@ do_install_agent() {
 
   export AINGUARD_BACKEND_URL="$BE" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
   sudo bash scripts/install-node.sh --sync-env || warn "Agent issues."
-  ok "Agent for $BE."
+  ok "Agent configured for $BE (Server ID: $SID)."
 }
 
+# ---------------------------------------------------------
+# Fresh install flow (auto-installs agent with defaults)
+# ---------------------------------------------------------
 do_fresh_install() {
   clean_previous
   prompt_domain_or_ip
@@ -261,9 +278,19 @@ do_fresh_install() {
     fi
   fi
 
-  printf '\n%s--- Agent ---%s\n' "$C_BOLD" "$C_RESET"
-  read -r -p "Install local agent? [y/N]: " wa
-  [[ "$wa" == "y" || "$wa" == "Y" ]] && do_agent
+  # --- Auto-install monitoring agent with defaults (no questions) ---
+  AUTO_BE="${ACCESS:-http://127.0.0.1:8080}"
+  AUTO_SID="node-$(hostname -s 2>/dev/null || echo local)"
+  AUTO_TOK="agk_$(generate_secret)"
+
+  sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${AUTO_BE}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${AUTO_BE}" >> "$ENV_FILE"
+  sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${AUTO_SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${AUTO_SID}" >> "$ENV_FILE"
+  sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${AUTO_TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${AUTO_TOK}" >> "$ENV_FILE"
+
+  export AINGUARD_BACKEND_URL="$AUTO_BE" AINGUARD_SERVER_ID="$AUTO_SID" AINGUARD_AGENT_TOKEN="$AUTO_TOK" AINGUARD_NONINTERACTIVE_STDIN=1
+  info "Auto-installing monitoring agent (Backend: $AUTO_BE, Server ID: $AUTO_SID)..."
+  sudo bash scripts/install-node.sh --sync-env || warn "Agent auto-install had issues."
+  ok "Auto agent configured for $AUTO_BE."
 
   print_summary
 }
@@ -275,6 +302,9 @@ print_summary() {
   printf '  🌐 Panel : %s\n' "${ACCESS:-http://127.0.0.1:8080}"
   printf '  👤 User  : %s\n' "${ADMIN_USER:-N/A}"
   printf '  🔐 Env   : %s\n' "$ENV_FILE"
+  if [[ -n "${AUTO_SID:-}" ]]; then
+    printf '  🛰️  Agent  : %s (ID: %s)\n' "${AUTO_BE:-N/A}" "$AUTO_SID"
+  fi
   printf '\nLogs: docker compose logs -f\n\n'
 }
 
