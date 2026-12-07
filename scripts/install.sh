@@ -104,23 +104,27 @@ ok "Docker and Compose ready."
 # 4. Resolve project dir (clone if needed)
 # ---------------------------------------------------------
 if [[ ! -f "./docker-compose.yml" ]]; then
+  # If clone dir exists but is incomplete, remove it
   if [[ -d "$CLONE_DIR" ]]; then
-    warn "Directory $CLONE_DIR already exists but docker-compose.yml not found in current dir."
-    read -r -p "Remove and re-clone? [y/N]: " redo_clone
+    warn "Directory $CLONE_DIR already exists but appears incomplete."
+    read -r -p "Remove $CLONE_DIR and re-clone? [y/N]: " redo_clone
     if [[ "$redo_clone" == "y" || "$redo_clone" == "Y" ]]; then
       rm -rf "$CLONE_DIR"
+      ok "Removed $CLONE_DIR."
     else
       cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
       if [[ ! -f "./docker-compose.yml" ]]; then
         die "docker-compose.yml not found in $CLONE_DIR. Please check the directory manually."
       fi
+      # Already inside the dir, skip clone
+      SKIP_CLONE=1
     fi
   fi
 
-  if [[ ! -d "$CLONE_DIR" ]]; then
+  if [[ "${SKIP_CLONE:-0}" != "1" ]]; then
     info "Cloning repository..."
-    if ! git clone "$REPO_URL" "$CLONE_DIR" 2>&1; then
-      die "git clone failed. Check network connectivity and repository access."
+    if ! git clone --verbose "$REPO_URL" "$CLONE_DIR" 2>&1; then
+      die "git clone failed. Check network connectivity, DNS, and repository access."
     fi
     cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
   fi
