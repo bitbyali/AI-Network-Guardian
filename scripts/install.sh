@@ -40,11 +40,21 @@ docker info >/dev/null 2>&1 || die "Docker daemon not running."
 ok "Docker ready."
 
 # ---------------------------------------------------------
-# 3. Network: Domain or IP
+# 3. Clean previous installation if exists
+# ---------------------------------------------------------
+if [[ -f ".env" ]] || docker image inspect ainguard-backend:local >/dev/null 2>&1; then
+  warn "Previous installation detected. Cleaning old containers and volumes..."
+  docker compose down -v --remove-orphans 2>/dev/null || true
+  docker rm -f ainguard-migrate ainguard-backend ainguard-frontend ainguard-nginx ainguard-timescaledb ainguard-redis 2>/dev/null || true
+  ok "Previous state cleaned."
+fi
+
+# ---------------------------------------------------------
+# 4. Network: Domain or IP
 # ---------------------------------------------------------
 printf '\n%s--- Access Method ---%s\n' "$C_BOLD" "$C_RESET"
-printf '  1) Domain (e.g. ai.network.allaiaccount.com)\n'
-printf '  2) IP only (e.g. 89.42.196.114)\n'
+printf '  1) Domain (e.g. example.domain.com)\n'
+printf '  2) IP only (e.g. 199.99.99.9)\n'
 read -r -p "Select [1-2]: " net
 case "$net" in
   1) read -r -p "Domain: " DOMAIN; ACCESS="https://$DOMAIN"; SSL=true;;
@@ -54,7 +64,7 @@ esac
 [[ -z "${DOMAIN:-}" && -z "${IP:-}" ]] && die "Empty target."
 
 # ---------------------------------------------------------
-# 4. Admin credentials
+# 5. Admin credentials
 # ---------------------------------------------------------
 printf '\n%s--- Admin Account ---%s\n' "$C_BOLD" "$C_RESET"
 read -r -p "Username (3-64): " ADMIN_USER
@@ -64,7 +74,7 @@ read -r -s -p "Confirm: " ADMIN_CONF; printf '\n'
 [[ ${#ADMIN_PASS} -ge 8 && ${#ADMIN_PASS} -le 128 ]] || die "Bad password length."
 
 # ---------------------------------------------------------
-# 5. Configure .env
+# 6. Configure .env
 # ---------------------------------------------------------
 ENV_FILE=".env"
 cp .env.example "$ENV_FILE" 2>/dev/null || true
@@ -103,13 +113,13 @@ fi
 ok ".env configured."
 
 # ---------------------------------------------------------
-# 6. Build & run
+# 7. Build & run
 # ---------------------------------------------------------
-info "Building and starting stack..."
+info "Building and starting stack (this may take several minutes on VPS)..."
 docker compose up -d --build
 
 # ---------------------------------------------------------
-# 7. Optional SSL (if domain)
+# 8. Optional SSL (if domain)
 # ---------------------------------------------------------
 if $SSL; then
   printf '\n%s--- SSL Certificate ---%s\n' "$C_BOLD" "$C_RESET"
@@ -134,7 +144,7 @@ if $SSL; then
 fi
 
 # ---------------------------------------------------------
-# 8. Optional local agent
+# 9. Optional local agent
 # ---------------------------------------------------------
 printf '\n%s--- Monitoring Agent (Node) ---%s\n' "$C_BOLD" "$C_RESET"
 read -r -p "Install local agent on this server? [y/N]: " want_agent
@@ -149,7 +159,7 @@ if [[ "$want_agent" == "y" || "$want_agent" == "Y" ]]; then
 fi
 
 # ---------------------------------------------------------
-# 9. Summary
+# 10. Summary
 # ---------------------------------------------------------
 printf '\n%s=================================================================%s\n' "$C_GREEN" "$C_RESET"
 printf '%s✅ AI Network Guardian is ready!%s\n' "$C_BOLD" "$C_RESET"
