@@ -243,10 +243,10 @@ ai-network-guardian/
 
 ## روش اول — اسکریپت نصب تک‌دستوری پنل (لینوکس / macOS — پیشنهادی)
 
-اجرا مستقیم روی سرور تازه (در صورت عدم داشتن مخزن، به طور خودسانه آن را کلون می‌کند):
+اجرا مستقیم روی سرور تازه (در صورت عدم داشتن مخزن، به طور خودکار آن را کلون می‌کند):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-panel.sh)
+curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install.sh -o install.sh && bash install.sh
 ```
 
 یا اجرا از داخل مخزن کلون‌شده:
@@ -254,7 +254,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian
 ```bash
 git clone https://github.com/bitbyali/ai-network-guardian.git
 cd ai-network-guardian
-./scripts/install-panel.sh
+bash scripts/install.sh
 ```
 
 اسکریپت [`scripts/install-panel.sh`](./scripts/install-panel.sh) موارد زیر را خوداتẹکسان می‌کند:

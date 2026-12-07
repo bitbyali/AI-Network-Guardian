@@ -244,7 +244,7 @@ Bilingual support: **English (`LTR`)** and **Persian (`RTL`, Solar Hijri Jalali)
 Run directly on a fresh server (clones the repository automatically if not already inside it):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-panel.sh)
+curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install.sh -o install.sh && bash install.sh
 ```
 
 Or run from a local checkout:
@@ -252,7 +252,7 @@ Or run from a local checkout:
 ```bash
 git clone https://github.com/bitbyali/ai-network-guardian.git
 cd ai-network-guardian
-./scripts/install-panel.sh
+bash scripts/install.sh
 ```
 
 What [`scripts/install-panel.sh`](./scripts/install-panel.sh) automates:
