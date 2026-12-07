@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# AI Network Guardian — One-Liner Interactive Installer
-# Auto-installs required dependencies (git, docker, compose)
+# AI Network Guardian — Interactive Installer & Manager
+# Auto-checks dependencies (git, docker, compose)
 # Usage: bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install.sh)
 # ==============================================================================
 
@@ -10,6 +10,8 @@ umask 077
 
 REPO_URL="https://github.com/bitbyali/ai-network-guardian.git"
 CLONE_DIR="${AINGUARD_INSTALL_DIR:-ai-network-guardian}"
+PROJECT_DIR="${PWD}"
+ENV_FILE="${PROJECT_DIR}/.env"
 
 C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_CYAN=$'\033[36m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_RED=$'\033[31m'
 info()  { printf '%s[INFO]%s  %s\n' "$C_CYAN" "$C_RESET" "$*"; }
@@ -101,188 +103,299 @@ fi
 ok "Docker and Compose ready."
 
 # ---------------------------------------------------------
-# 4. Resolve project dir (clone if needed)
+# 4. Resolve project dir
 # ---------------------------------------------------------
-if [[ ! -f "./docker-compose.yml" ]]; then
-  if [[ -d "$CLONE_DIR" ]]; then
-    warn "Directory $CLONE_DIR already exists but appears incomplete."
-    read -r -p "Remove $CLONE_DIR and re-clone? [y/N]: " redo_clone
-    if [[ "$redo_clone" == "y" || "$redo_clone" == "Y" ]]; then
-      rm -rf "$CLONE_DIR"
-      ok "Removed $CLONE_DIR."
-    else
-      cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
-      if [[ ! -f "./docker-compose.yml" ]]; then
-        die "docker-compose.yml not found in $CLONE_DIR. Please check the directory manually."
-      fi
-      SKIP_CLONE=1
-    fi
-  fi
-
-  if [[ "${SKIP_CLONE:-0}" != "1" ]]; then
+resolve_project_dir() {
+  if [[ -f "./docker-compose.yml" ]]; then
+    PROJECT_DIR="$(pwd)"
+  elif [[ -d "$CLONE_DIR" && -f "$CLONE_DIR/docker-compose.yml" ]]; then
+    PROJECT_DIR="$CLONE_DIR"
+    cd "$PROJECT_DIR" || die "cannot enter $CLONE_DIR"
+  else
     info "Cloning repository..."
-    if ! git clone --verbose "$REPO_URL" "$CLONE_DIR" 2>&1; then
-      die "git clone failed. Check network connectivity, DNS, and repository access."
+    if ! git clone "$REPO_URL" "$CLONE_DIR" 2>&1; then
+      die "git clone failed. Check network connectivity."
     fi
-    cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
+    PROJECT_DIR="$CLONE_DIR"
+    cd "$PROJECT_DIR" || die "cannot enter $CLONE_DIR"
   fi
-fi
+  ENV_FILE="${PROJECT_DIR}/.env"
+}
+
+resolve_project_dir
 
 # ---------------------------------------------------------
 # 5. Clean previous installation if exists
 # ---------------------------------------------------------
-if [[ -f ".env" ]] || docker image inspect ainguard-backend:local >/dev/null 2>&1; then
-  warn "Previous installation detected. Cleaning old containers and volumes..."
-  docker compose down -v --remove-orphans 2>/dev/null || true
-  docker rm -f ainguard-migrate ainguard-backend ainguard-frontend ainguard-nginx ainguard-timescaledb ainguard-redis 2>/dev/null || true
-  ok "Previous state cleaned."
-fi
+clean_previous() {
+  if [[ -f ".env" ]] || docker image inspect ainguard-backend:local >/dev/null 2>&1; then
+    warn "Previous installation detected. Cleaning old containers and volumes..."
+    docker compose down -v --remove-orphans 2>/dev/null || true
+    docker rm -f ainguard-migrate ainguard-backend ainguard-frontend ainguard-nginx ainguard-timescaledb ainguard-redis 2>/dev/null || true
+    ok "Previous state cleaned."
+  fi
+}
 
 # ---------------------------------------------------------
-# 6. Network: Domain or IP
+# 6. Prompt domain or IP
 # ---------------------------------------------------------
-printf '\n%s--- Access Method ---%s\n' "$C_BOLD" "$C_RESET"
-printf '  1) Domain (e.g. example.domain.com)\n'
-printf '  2) IP only (e.g. 199.99.99.9)\n'
-read -r -p "Select [1-2]: " net
-case "$net" in
-  1) read -r -p "Domain: " DOMAIN; ACCESS="https://$DOMAIN"; SSL=true;;
-  2) read -r -p "IP: " IP; ACCESS="http://$IP:8080"; SSL=false;;
-  *) die "Invalid selection.";;
-esac
-[[ -z "${DOMAIN:-}" && -z "${IP:-}" ]] && die "Empty target."
+prompt_domain_or_ip() {
+  printf '\n%s--- Access Method ---%s\n' "$C_BOLD" "$C_RESET"
+  printf '  1) Domain (e.g. example.domain.com)\n'
+  printf '  2) IP only (e.g. 199.99.99.9)\n'
+  read -r -p "Select [1-2]: " net
+  case "$net" in
+    1) read -r -p "Domain: " DOMAIN; ACCESS="https://$DOMAIN"; USE_SSL=true;;
+    2) read -r -p "IP: " IP; ACCESS="http://$IP:8080"; USE_SSL=false;;
+    *) die "Invalid selection.";;
+  esac
+  [[ -z "${DOMAIN:-}" && -z "${IP:-}" ]] && die "Empty target."
+}
 
 # ---------------------------------------------------------
-# 7. Admin credentials
+# 7. Prompt admin credentials
 # ---------------------------------------------------------
-printf '\n%s--- Admin Account ---%s\n' "$C_BOLD" "$C_RESET"
-read -r -p "Username (3-64): " ADMIN_USER
-read -r -s -p "Password (8-128): " ADMIN_PASS; printf '\n'
-read -r -s -p "Confirm: " ADMIN_CONF; printf '\n'
-[[ "$ADMIN_PASS" == "$ADMIN_CONF" ]] || die "Passwords mismatch."
-[[ ${#ADMIN_PASS} -ge 8 && ${#ADMIN_PASS} -le 128 ]] || die "Bad password length."
+prompt_admin_credentials() {
+  printf '\n%s--- Admin Account ---%s\n' "$C_BOLD" "$C_RESET"
+  read -r -p "Username (3-64): " ADMIN_USER
+  read -r -s -p "Password (8-128): " ADMIN_PASS; printf '\n'
+  read -r -s -p "Confirm: " ADMIN_CONF; printf '\n'
+  [[ "$ADMIN_PASS" == "$ADMIN_CONF" ]] || die "Passwords mismatch."
+  [[ ${#ADMIN_PASS} -ge 8 && ${#ADMIN_PASS} -le 128 ]] || die "Bad password length."
+}
 
 # ---------------------------------------------------------
 # 8. Configure .env
 # ---------------------------------------------------------
-ENV_FILE=".env"
-cp .env.example "$ENV_FILE" 2>/dev/null || true
-chmod 600 "$ENV_FILE"
+setup_env_file() {
+  cp .env.example "$ENV_FILE" 2>/dev/null || true
+  chmod 600 "$ENV_FILE"
 
-sed -i "s/^ADMIN_USERNAME=.*/ADMIN_USERNAME='${ADMIN_USER}'/" "$ENV_FILE"
-sed -i "s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD='${ADMIN_PASS}'/" "$ENV_FILE"
+  sed -i "s/^ADMIN_USERNAME=.*/ADMIN_USERNAME='${ADMIN_USER}'/" "$ENV_FILE"
+  sed -i "s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD='${ADMIN_PASS}'/" "$ENV_FILE"
 
-gen_if_placeholder() {
-  local key="$1" placeholder="$2" file="$3"
-  if grep -q "$placeholder" "$file" 2>/dev/null; then
-    local val; val="$(generate_secret)"
-    sed -i "s/^${key}=.*/${key}=${val}/" "$file"
-    ok "$key generated."
+  gen_if_placeholder() {
+    local key="$1" placeholder="$2" file="$3"
+    if grep -q "$placeholder" "$file" 2>/dev/null; then
+      local val; val="$(generate_secret)"
+      sed -i "s/^${key}=.*/${key}=${val}/" "$file"
+      ok "$key generated."
+    fi
+  }
+  gen_if_placeholder POSTGRES_PASSWORD "CHANGE_ME_STRONG_DB_PASSWORD" "$ENV_FILE"
+  gen_if_placeholder REDIS_PASSWORD "CHANGE_ME_STRONG_REDIS_PASSWORD" "$ENV_FILE"
+  gen_if_placeholder JWT_SECRET_KEY "0123456789abcdef" "$ENV_FILE"
+  gen_if_placeholder AGENT_KEY_PEPPER "fedcba9876543210" "$ENV_FILE"
+
+  sed -i "s#postgresql+asyncpg://ainguard:CHANGE_ME_STRONG_DB_PASSWORD@127.0.0.1:5432/ainguard#postgresql+asyncpg://ainguard:$(grep '^POSTGRES_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)@127.0.0.1:5432/ainguard#" "$ENV_FILE" 2>/dev/null || true
+  sed -i "s#redis://:CHANGE_ME_STRONG_REDIS_PASSWORD@127.0.0.1:6379/0#redis://:$(grep '^REDIS_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)@127.0.0.1:6379/0#" "$ENV_FILE" 2>/dev/null || true
+
+  if $USE_SSL; then
+    sed -i "s/^APP_ENV=.*/APP_ENV=production/" "$ENV_FILE"
+    sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=true/" "$ENV_FILE"
+    sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${DOMAIN}\"]#" "$ENV_FILE"
+    sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
+  else
+    sed -i "s/^APP_ENV=.*/APP_ENV=development/" "$ENV_FILE"
+    sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=false/" "$ENV_FILE"
+    sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"http://${IP}:8080\",\"http://127.0.0.1:8080\"]#" "$ENV_FILE"
+  fi
+  ok ".env configured."
+}
+
+# ---------------------------------------------------------
+# 9. Build & run stack
+# ---------------------------------------------------------
+do_build_and_run() {
+  info "Building and starting stack..."
+  docker compose up -d --build
+
+  MIGRATE_STATUS=$(docker inspect -f '{{.State.ExitCode}}' ainguard-migrate 2>/dev/null || echo "unknown")
+  if [[ "$MIGRATE_STATUS" == "0" ]]; then
+    ok "Database migration completed successfully."
+  else
+    warn "Migration container exited with code $MIGRATE_STATUS."
   fi
 }
-gen_if_placeholder POSTGRES_PASSWORD "CHANGE_ME_STRONG_DB_PASSWORD" "$ENV_FILE"
-gen_if_placeholder REDIS_PASSWORD "CHANGE_ME_STRONG_REDIS_PASSWORD" "$ENV_FILE"
-gen_if_placeholder JWT_SECRET_KEY "0123456789abcdef" "$ENV_FILE"
-gen_if_placeholder AGENT_KEY_PEPPER "fedcba9876543210" "$ENV_FILE"
-
-sed -i "s#postgresql+asyncpg://ainguard:CHANGE_ME_STRONG_DB_PASSWORD@127.0.0.1:5432/ainguard#postgresql+asyncpg://ainguard:$(grep '^POSTGRES_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)@127.0.0.1:5432/ainguard#" "$ENV_FILE" 2>/dev/null || true
-sed -i "s#redis://:CHANGE_ME_STRONG_REDIS_PASSWORD@127.0.0.1:6379/0#redis://:$(grep '^REDIS_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)@127.0.0.1:6379/0#" "$ENV_FILE" 2>/dev/null || true
-
-if $SSL; then
-  sed -i "s/^APP_ENV=.*/APP_ENV=production/" "$ENV_FILE"
-  sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=true/" "$ENV_FILE"
-  sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${DOMAIN}\"]#" "$ENV_FILE"
-  sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
-else
-  sed -i "s/^APP_ENV=.*/APP_ENV=development/" "$ENV_FILE"
-  sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=false/" "$ENV_FILE"
-  sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"http://${IP}:8080\",\"http://127.0.0.1:8080\"]#" "$ENV_FILE"
-fi
-ok ".env configured."
 
 # ---------------------------------------------------------
-# 9. Build & run
+# 10. Certificate settings
 # ---------------------------------------------------------
-info "Building and starting stack (this may take several minutes on VPS)..."
-docker compose up -d --build
+do_cert_settings() {
+  printf '\n%s--- Certificate (SSL) Management ---%s\n' "$C_BOLD" "$C_RESET"
+  printf '  1) Request new SSL certificate (Certbot)\n'
+  printf '  2) Renew existing certificates\n'
+  printf '  3) Change domain / reissue certificate\n'
+  printf '  4) Back to main menu\n\n'
+  read -r -p "Select [1-4]: " cert_choice || return
 
-# Check migrate exit status
-MIGRATE_STATUS=$(docker inspect -f '{{.State.ExitCode}}' ainguard-migrate 2>/dev/null || echo "unknown")
-if [[ "$MIGRATE_STATUS" == "0" ]]; then
-  ok "Database migration completed successfully."
-else
-  warn "Migration container exited with code $MIGRATE_STATUS. Check logs: docker logs ainguard-migrate"
-fi
-
-# ---------------------------------------------------------
-# 10. Optional SSL (if domain)
-# ---------------------------------------------------------
-SSL_SUCCESS=false
-if $SSL; then
-  printf '\n%s--- SSL Certificate ---%s\n' "$C_BOLD" "$C_RESET"
-  read -r -p "Install SSL via Certbot now? [y/N]: " want_ssl
-  if [[ "$want_ssl" == "y" || "$want_ssl" == "Y" ]]; then
-    if ! command -v certbot >/dev/null 2>&1; then
-      install_pkg certbot || warn "certbot install failed; install manually later."
-      install_pkg python3-certbot-nginx 2>/dev/null || true
-    fi
-    if command -v certbot >/dev/null 2>&1; then
-      # Try nginx plugin first, fallback to standalone
-      if certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" 2>/dev/null; then
-        SSL_SUCCESS=true
-      elif certbot certonly --standalone -d "$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" 2>/dev/null; then
-        SSL_SUCCESS=true
-      else
-        warn "Certbot failed. Check DNS A record points to this server IP."
+  case "$cert_choice" in
+    1)
+      read -r -p "Enter domain for SSL: " CERT_DOMAIN || return
+      [[ -z "$CERT_DOMAIN" ]] && die "Domain cannot be empty."
+      if ! command -v certbot >/dev/null 2>&1; then
+        install_pkg certbot || warn "certbot install failed."
+        install_pkg python3-certbot-nginx 2>/dev/null || true
       fi
-
-      if $SSL_SUCCESS; then
-        mkdir -p /etc/ainguard/certs
-        cp "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" /etc/ainguard/certs/fullchain.pem
-        cp "/etc/letsencrypt/live/$DOMAIN/privkey.pem" /etc/ainguard/certs/privkey.pem
+      if command -v certbot >/dev/null 2>&1; then
+        if certbot certonly --nginx -d "$CERT_DOMAIN" --non-interactive --agree-tos --email "admin@$CERT_DOMAIN" 2>/dev/null || \
+           certbot certonly --standalone -d "$CERT_DOMAIN" --non-interactive --agree-tos --email "admin@$CERT_DOMAIN" 2>/dev/null; then
+          mkdir -p /etc/ainguard/certs
+          cp "/etc/letsencrypt/live/$CERT_DOMAIN/fullchain.pem" /etc/ainguard/certs/fullchain.pem
+          cp "/etc/letsencrypt/live/$CERT_DOMAIN/privkey.pem" /etc/ainguard/certs/privkey.pem
+          chmod 644 /etc/ainguard/certs/fullchain.pem; chmod 600 /etc/ainguard/certs/privkey.pem
+          sed -i "s/^APP_ENV=.*/APP_ENV=production/" "$ENV_FILE"
+          sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=true/" "$ENV_FILE"
+          sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${CERT_DOMAIN}\"]#" "$ENV_FILE"
+          sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+          ok "SSL installed for $CERT_DOMAIN."
+        else
+          warn "Certbot failed. Check DNS A record."
+        fi
+      fi
+      ;;
+    2)
+      certbot renew --quiet 2>/dev/null || warn "Renewal completed with warnings."
+      docker compose -f docker-compose.yml -f docker-compose.prod.yml restart nginx 2>/dev/null || true
+      ok "Certificates renewed."
+      ;;
+    3)
+      read -r -p "Enter new domain: " NEW_DOMAIN || return
+      [[ -z "$NEW_DOMAIN" ]] && return
+      if command -v certbot >/dev/null 2>&1; then
+        certbot certonly --nginx -d "$NEW_DOMAIN" --non-interactive --agree-tos --force-renewal --email "admin@$NEW_DOMAIN" 2>/dev/null || \
+        certbot certonly --standalone -d "$NEW_DOMAIN" --non-interactive --agree-tos --force-renewal --email "admin@$NEW_DOMAIN" 2>/dev/null || \
+        warn "Reissue failed."
+        cp "/etc/letsencrypt/live/$NEW_DOMAIN/fullchain.pem" /etc/ainguard/certs/fullchain.pem
+        cp "/etc/letsencrypt/live/$NEW_DOMAIN/privkey.pem" /etc/ainguard/certs/privkey.pem
         chmod 644 /etc/ainguard/certs/fullchain.pem; chmod 600 /etc/ainguard/certs/privkey.pem
+        sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${NEW_DOMAIN}\"]#" "$ENV_FILE"
         docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-        ok "SSL installed for $DOMAIN."
+        ok "Certificate reissued for $NEW_DOMAIN."
       fi
-    fi
-  fi
-fi
+      ;;
+    4) return ;;
+  esac
+}
 
 # ---------------------------------------------------------
-# 11. Optional local agent
+# 11. Install monitoring agent
 # ---------------------------------------------------------
-printf '\n%s--- Monitoring Agent (Node) ---%s\n' "$C_BOLD" "$C_RESET"
-read -r -p "Install local agent on this server? [y/N]: " want_agent
-if [[ "$want_agent" == "y" || "$want_agent" == "Y" ]]; then
-  read -r -p "Backend URL [$ACCESS]: " BACKEND; BACKEND="${BACKEND:-$ACCESS}"
+do_install_agent() {
+  printf '\n%s--- Monitoring Agent (Node) ---%s\n' "$C_BOLD" "$C_RESET"
+  read -r -p "Backend URL: " BACKEND || return
   read -r -p "Server ID [node-local-01]: " SID; SID="${SID:-node-local-01}"
   read -r -s -p "Agent Token (blank=generate): " TOK; printf '\n'
   [[ -z "$TOK" ]] && TOK="agk_$(generate_secret)"
 
-  # Write agent env vars to .env file so install-node.sh can read them
   sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${BACKEND}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${BACKEND}" >> "$ENV_FILE"
   sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${SID}" >> "$ENV_FILE"
   sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${TOK}" >> "$ENV_FILE"
 
-  if [[ -f "scripts/install-node.sh" ]]; then
-    export AINGUARD_BACKEND_URL="$BACKEND" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
-    sudo bash scripts/install-node.sh --sync-env || warn "Agent install had issues. Check /root/ai-network-guardian/scripts/install-node.sh"
-    ok "Agent configured for $BACKEND."
-  else
-    warn "scripts/install-node.sh not found."
-  fi
-fi
+  export AINGUARD_BACKEND_URL="$BACKEND" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
+  sudo bash scripts/install-node.sh --sync-env || warn "Agent install had issues."
+  ok "Agent configured for $BACKEND."
+}
 
 # ---------------------------------------------------------
-# 12. Summary
+# 12. Fresh install flow
 # ---------------------------------------------------------
-printf '\n%s=================================================================%s\n' "$C_GREEN" "$C_RESET"
-printf '%s✅ AI Network Guardian is ready!%s\n' "$C_BOLD" "$C_RESET"
-printf '%s=================================================================%s\n' "$C_GREEN" "$C_RESET"
-printf '  🌐 Panel : %s\n' "$ACCESS"
-printf '  👤 User  : %s\n' "$ADMIN_USER"
-printf '  🔐 Env   : %s/.env (chmod 600)\n' "$(pwd)"
-if $SSL && ! $SSL_SUCCESS; then
-  printf '  ⚠️  SSL   : Not installed (certbot nginx plugin missing)\n'
-fi
-printf '\nLogs:  docker compose logs -f\n\n'
+do_fresh_install() {
+  clean_previous
+  prompt_domain_or_ip
+  prompt_admin_credentials
+  setup_env_file
+  do_build_and_run
+
+  printf '\n%s--- SSL Certificate ---%s\n' "$C_BOLD" "$C_RESET"
+  read -r -p "Install SSL via Certbot now? [y/N]: " want_ssl
+  if [[ "$want_ssl" == "y" || "$want_ssl" == "Y" ]]; then
+    CERT_DOMAIN="${DOMAIN:-}"
+    if [[ -z "$CERT_DOMAIN" ]]; then
+      read -r -p "Enter domain for SSL: " CERT_DOMAIN
+    fi
+    if [[ -n "$CERT_DOMAIN" ]] && command -v certbot >/dev/null 2>&1; then
+      if certbot certonly --nginx -d "$CERT_DOMAIN" --non-interactive --agree-tos --email "admin@$CERT_DOMAIN" 2>/dev/null || \
+         certbot certonly --standalone -d "$CERT_DOMAIN" --non-interactive --agree-tos --email "admin@$CERT_DOMAIN" 2>/dev/null; then
+        mkdir -p /etc/ainguard/certs
+        cp "/etc/letsencrypt/live/$CERT_DOMAIN/fullchain.pem" /etc/ainguard/certs/fullchain.pem
+        cp "/etc/letsencrypt/live/$CERT_DOMAIN/privkey.pem" /etc/ainguard/certs/privkey.pem
+        chmod 644 /etc/ainguard/certs/fullchain.pem; chmod 600 /etc/ainguard/certs/privkey.pem
+        sed -i "s/^APP_ENV=.*/APP_ENV=production/" "$ENV_FILE"
+        sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=true/" "$ENV_FILE"
+        sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${CERT_DOMAIN}\"]#" "$ENV_FILE"
+        sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
+        docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+        ok "SSL installed for $CERT_DOMAIN."
+      else
+        warn "Certbot failed."
+      fi
+    fi
+  fi
+
+  printf '\n%s--- Monitoring Agent (Node) ---%s\n' "$C_BOLD" "$C_RESET"
+  read -r -p "Install local agent on this server? [y/N]: " want_agent
+  if [[ "$want_agent" == "y" || "$want_agent" == "Y" ]]; then
+    do_install_agent
+  fi
+
+  print_summary
+}
+
+# ---------------------------------------------------------
+# 13. Print summary
+# ---------------------------------------------------------
+print_summary() {
+  printf '\n%s=================================================================%s\n' "$C_GREEN" "$C_RESET"
+  printf '%s✅ AI Network Guardian is ready!%s\n' "$C_BOLD" "$C_RESET"
+  printf '%s=================================================================%s\n' "$C_GREEN" "$C_RESET"
+  printf '  🌐 Panel : %s\n' "${ACCESS:-http://127.0.0.1:8080}"
+  printf '  👤 User  : %s\n' "${ADMIN_USER:-N/A}"
+  printf '  🔐 Env   : %s/.env (chmod 600)\n' "$PROJECT_DIR"
+  printf '\nLogs:  docker compose logs -f\n\n'
+}
+
+# ---------------------------------------------------------
+# 14. Main Menu
+# ---------------------------------------------------------
+main_menu() {
+  while true; do
+    clear
+    printf '\n%s%s=================================================================%s\n' "$C_BOLD" "$C_CYAN" "$C_RESET"
+    printf '%s        AI Network Guardian — Interactive Manager%s\n' "$C_BOLD" "$C_RESET"
+    printf '%s=================================================================%s\n\n' "$C_CYAN" "$C_RESET"
+    printf '  %s1.%s Install Fresh Panel\n' "$C_BOLD" "$C_RESET"
+    printf '  %s2.%s Update Existing Panel\n' "$C_BOLD" "$C_RESET"
+    printf '  %s3.%s Certificate Settings (SSL / Certbot)\n' "$C_BOLD" "$C_RESET"
+    printf '  %s4.%s Install Monitoring Agent (Node)\n' "$C_BOLD" "$C_RESET"
+    printf '  %s5.%s Exit\n\n' "$C_BOLD" "$C_RESET"
+    read -r -p "Select option [1-5]: " choice || die "Input aborted."
+
+    case "$choice" in
+      1) do_fresh_install ;;
+      2)
+        clean_previous
+        do_build_and_run
+        print_summary
+        ;;
+      3) do_cert_settings ;;
+      4) do_install_agent ;;
+      5)
+        printf '\n%sGoodbye!%s\n' "$C_GREEN" "$C_RESET"
+        exit 0
+        ;;
+      *)
+        warn "Invalid option. Please select 1-5."
+        sleep 1
+        ;;
+    esac
+    printf '\n%sPress Enter to return to menu...%s\n' "$C_CYAN" "$C_RESET"
+    read -r _
+  done
+}
+
+# ---------------------------------------------------------
+# Entry Point
+# ---------------------------------------------------------
+main_menu
