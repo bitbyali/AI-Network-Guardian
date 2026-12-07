@@ -261,7 +261,11 @@ do_install_agent() {
   sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${TOK}" >> "$ENV_FILE"
 
   export LC_ALL=C
-  export AINGUARD_BACKEND_URL="$BE" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
+  # install-node.sh reads .env file, not environment variables, so write vars there
+  sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${BE}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${BE}" >> "$ENV_FILE"
+  sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${SID}" >> "$ENV_FILE"
+  sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${TOK}" >> "$ENV_FILE"
+  export AINGUARD_NONINTERACTIVE_STDIN=1
   sudo bash scripts/install-node.sh --sync-env || warn "Agent issues."
   ok "Agent configured for $BE (Server ID: $SID)."
 }
@@ -323,7 +327,11 @@ do_fresh_install() {
     sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${TOK}" >> "$ENV_FILE"
 
     export LC_ALL=C
-    export AINGUARD_BACKEND_URL="$BE" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
+    # install-node.sh reads .env file, not environment variables
+    sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${BE}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${BE}" >> "$ENV_FILE"
+    sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${SID}" >> "$ENV_FILE"
+    sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${TOK}" >> "$ENV_FILE"
+    export AINGUARD_NONINTERACTIVE_STDIN=1
     info "Installing monitoring agent (Backend: $BE, Server ID: $SID)..."
     sudo bash scripts/install-node.sh --sync-env || warn "Agent install had issues."
     ok "Agent configured for $BE."
