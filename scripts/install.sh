@@ -22,12 +22,19 @@ generate_secret() { python3 -c "import secrets; print(secrets.token_hex(32))" 2>
 # 1. Resolve project dir (clone if needed)
 # ---------------------------------------------------------
 if [[ ! -f "./docker-compose.yml" ]]; then
-  if command -v git >/dev/null 2>&1; then
-    info "Cloning repository..."
-    git clone "$REPO_URL" "$CLONE_DIR" >/dev/null 2>&1 || die "git clone failed"
+  if ! command -v git >/dev/null 2>&1; then
+    die "git is not installed. Install it first (e.g., apt-get install -y git)."
+  fi
+
+  if [[ -d "$CLONE_DIR" ]]; then
+    warn "Directory $CLONE_DIR already exists. Entering it..."
     cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
   else
-    die "git is not installed and docker-compose.yml not found in current directory."
+    info "Cloning repository..."
+    if ! git clone "$REPO_URL" "$CLONE_DIR" 2>&1; then
+      die "git clone failed. Check network and repository access."
+    fi
+    cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
   fi
 fi
 
