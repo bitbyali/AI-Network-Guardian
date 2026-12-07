@@ -151,7 +151,7 @@ ai-network-guardian/
 ├── README-fa.md                # Persian documentation
 ├── .env.example                # Environment configuration template (copy to .env)
 ├── .gitignore                  # Git ignore rules
-├── docker-compose.yml          # Dev/Prod stack (Nginx, Backend, Frontend, TimescaleDB, Redis)
+├── docker-compose.yml          # Stack: Nginx, Backend, Frontend, TimescaleDB, Redis
 ├── docker-compose.dev.yml      # Local development override
 ├── docker-compose.prod.yml     # Production TLS override
 ├── backend/
@@ -159,9 +159,9 @@ ai-network-guardian/
 │   │   ├── api/v1/             # health, auth, servers, ingest, metrics, reporting, sse
 │   │   ├── core/               # config, security (Argon2, JWT, HMAC), rate-limit, audit, anonymizer
 │   │   ├── db/                 # Async engine, TimescaleDB setup, Alembic migrations
-│   │   ├── models/             # SQLAlchemy ORM models
-│   │   ├── schemas/            # Pydantic v2 schemas
-│   │   ├── services/           # alert engine, prediction service, AI assistant, reports
+│   │   ├── models/             # SQLAlchemy ORM models (metric, reporting)
+│   │   ├── schemas/            # Pydantic v2 schemas (metric, reporting)
+│   │   ├── services/           # Business logic services
 │   │   ├── worker/             # Async ML scoring worker (exists locally; not in docker-compose yet)
 │   │   ├── cli.py              # Seed admin + migrations
 │   │   ├── main.py             # FastAPI app factory (CSRF, security headers)

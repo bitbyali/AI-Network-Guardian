@@ -121,7 +121,7 @@
 ### 🚧 در حال توسعه / جایگشت‌ها
 
 - **ماژول فاز ۲** (`frontend/src/pages/Phase2ModulePlaceholder.tsx`): صفحه جایگشت؛ ویژگی‌ها هنوز پیاده‌سازی نشده‌اند
-- **سرویس کارکر ML:** پাইپ‌لاین نمرeding ML (`backend/app/worker/`) در سیستم لوکال وجود دارد اما **حتی در `docker-compose.yml` متصل نشده است**; برای اعتبارسنجی مصنوعی می‌توانید `ml/evaluation/benchmark.py` را به صورت محلی اجرا کنید
+- **سرویس کارکر ML:** پایپ‌لاین نمرeding ML (`backend/app/worker/`) در سیستم لوکال وجود دارد اما **حتی در `docker-compose.yml` متصل نشده است**; برای اعتبارسنجی مصنوعی می‌توانید `ml/evaluation/benchmark.py` را به صورت محلی اجرا کنید
 - **تdelším کنیدن گواهی TLS/ACME:** فقط تنظیم دستی گواهی در `deploy/nginx/nginx.prod.conf`
 - **ثبت خودکار نود و بروزرسانی OTA ایجنت:** برنامه‌ریزی شده، پیاده‌سازی نشده
 - **کانال‌های اعلان خارجی** (ربات تلگرام، وبهوک امضا شده): برنامه‌ریزی شده، پیاده‌سازی نشده
@@ -161,9 +161,9 @@ ai-network-guardian/
 │   │   ├── api/v1/             # health, auth, servers, ingest, metrics, reporting, sse
 │   │   ├── core/               # config, security (Argon2, JWT, HMAC), rate-limit, audit, anonymizer
 │   │   ├── db/                 # محرك async, تنظیم TimescaleDB, هجرت‌های Alembic
-│   │   ├── models/             # مدل‌های ORM SQLAlchemy
-│   │   ├── schemas/            # esquemاها Pydantic v2
-│   │   ├── services/           # موتور هشدار، سرویس پیش‌بینی، دستیار هوگ، گزارش‌ها
+│   │   ├── models/             # مدل‌های ORM SQLAlchemy (metric, reporting)
+│   │   ├── schemas/            # esquemاها Pydantic v2 (metric, reporting)
+│   │   ├── services/           # منطق پیش‌فرض سرویس‌ها
 │   │   ├── worker/             # کارگر نمرeding ML (موجود لوکال؛ هنوز در docker-compose نیست)
 │   │   ├── cli.py              # Seed Admin + هجرت‌ها
 │   │   ├── main.py             # کارخانه برنامه FastAPI (CSRF، هدرهای امنیتی)
