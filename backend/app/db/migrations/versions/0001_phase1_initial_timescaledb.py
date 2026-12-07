@@ -131,127 +131,7 @@ def upgrade() -> None:
         """
     )
 
-    # 5. Phase 2 Relational Entities (Anomalies, Alerts, ML Models)
-    op.create_table(
-        "anomalies",
-        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True, nullable=False),
-        sa.Column(
-            "server_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("servers.id", ondelete="CASCADE"),
-            nullable=False,
-        ),
-        sa.Column("detected_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("detector_type", sa.String(length=32), nullable=False),
-        sa.Column("model_version", sa.String(length=64), nullable=True),
-        sa.Column("anomaly_score", sa.Double(), nullable=False),
-        sa.Column("severity", sa.String(length=16), nullable=False),
-        sa.Column(
-            "reason_codes",
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
-            server_default=sa.text("'[]'::jsonb"),
-        ),
-        sa.Column(
-            "feature_attributions",
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
-            server_default=sa.text("'{}'::jsonb"),
-        ),
-        sa.Column(
-            "metric_snapshot",
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
-            server_default=sa.text("'{}'::jsonb"),
-        ),
-        sa.CheckConstraint(
-            "detector_type IN ('zscore_coldstart', 'isolation_forest')",
-            name="ck_anomalies_detector_type",
-        ),
-        sa.CheckConstraint(
-            "severity IN ('info', 'warning', 'critical')",
-            name="ck_anomalies_severity",
-        ),
-    )
-    op.create_index("ix_anomalies_server_detected", "anomalies", ["server_id", "detected_at"])
-
-    op.create_table(
-        "alerts",
-        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True, nullable=False),
-        sa.Column(
-            "server_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("servers.id", ondelete="CASCADE"),
-            nullable=False,
-        ),
-        sa.Column(
-            "latest_anomaly_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("anomalies.id", ondelete="SET NULL"),
-            nullable=True,
-        ),
-        sa.Column("dedup_fingerprint", sa.String(length=128), nullable=False),
-        sa.Column("severity", sa.String(length=16), nullable=False),
-        sa.Column("status", sa.String(length=16), nullable=False, server_default="open"),
-        sa.Column(
-            "reason_codes",
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
-            server_default=sa.text("'[]'::jsonb"),
-        ),
-        sa.Column(
-            "incident_payload",
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
-            server_default=sa.text("'{}'::jsonb"),
-        ),
-        sa.Column("occurrence_count", sa.Integer(), nullable=False, server_default="1"),
-        sa.Column("first_triggered_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("last_triggered_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("cooldown_until", sa.DateTime(timezone=True), nullable=False),
-        sa.Column(
-            "acknowledged_by",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("users.id", ondelete="SET NULL"),
-            nullable=True,
-        ),
-        sa.Column("resolved_at", sa.DateTime(timezone=True), nullable=True),
-        sa.CheckConstraint(
-            "severity IN ('info', 'warning', 'critical')", name="ck_alerts_severity"
-        ),
-        sa.CheckConstraint(
-            "status IN ('open', 'acknowledged', 'resolved')", name="ck_alerts_status"
-        ),
-    )
-    op.create_index("ix_alerts_server_id", "alerts", ["server_id"])
-    op.create_index("ix_alerts_dedup_fingerprint", "alerts", ["dedup_fingerprint"])
-
-    op.create_table(
-        "ml_models",
-        sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True, nullable=False),
-        sa.Column(
-            "server_id",
-            postgresql.UUID(as_uuid=True),
-            sa.ForeignKey("servers.id", ondelete="CASCADE"),
-            nullable=False,
-        ),
-        sa.Column("version", sa.String(length=64), nullable=False),
-        sa.Column("artifact_relpath", sa.String(length=255), nullable=False),
-        sa.Column("sha256_checksum", sa.String(length=64), nullable=False),
-        sa.Column("sample_count", sa.Integer(), nullable=False),
-        sa.Column(
-            "training_metrics",
-            postgresql.JSONB(astext_type=sa.Text()),
-            nullable=False,
-            server_default=sa.text("'{}'::jsonb"),
-        ),
-        sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.text("true")),
-        sa.Column("trained_at", sa.DateTime(timezone=True), nullable=False),
-    )
-    op.create_index("ix_ml_models_server_id", "ml_models", ["server_id"])
-    op.create_unique_constraint("uq_ml_models_version", "ml_models", ["version"])
-
-    # 6. TimescaleDB Hypertable: server_metrics
+    # 5. TimescaleDB Hypertable: server_metrics
     op.create_table(
         "server_metrics",
         sa.Column("ts", sa.DateTime(timezone=True), nullable=False),
@@ -313,15 +193,12 @@ def upgrade() -> None:
         "SELECT add_compression_policy('server_metrics', INTERVAL '7 days', if_not_exists => TRUE);"
     )
     op.execute(
-        "SELECT add_retention_policy('server_metrics', INTERVAL '30 days', if_not_exists => TRUE);"
+        "SELECT add_retention_policy('server_metrics', INTERVAL '10 days', if_not_exists => TRUE);"
     )
 
 
 def downgrade() -> None:
     op.drop_table("server_metrics")
-    op.drop_table("ml_models")
-    op.drop_table("alerts")
-    op.drop_table("anomalies")
     op.execute("DROP TRIGGER IF EXISTS trg_audit_logs_immutable ON audit_logs;")
     op.execute("DROP FUNCTION IF EXISTS prevent_audit_log_mutation();")
     op.drop_table("audit_logs")

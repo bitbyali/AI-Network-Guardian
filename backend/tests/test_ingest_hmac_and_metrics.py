@@ -49,14 +49,6 @@ def _valid_metric_dict() -> dict:
         "net_tx_pps": 13_900.0,
         "net_err_rate": 0.0,
         "net_drop_rate": 0.1,
-        "sock_established": 184,
-        "sock_syn_recv": 3,
-        "sock_time_wait": 27,
-        "sock_close_wait": 1,
-        "port_socket_counts": {
-            "443": {"established": 180, "syn_recv": 3, "time_wait": 25, "close_wait": 1},
-            "8443": {"established": 4, "syn_recv": 0, "time_wait": 2, "close_wait": 0},
-        },
         "tcp_latency_ms": 18.4,
         "tcp_jitter_ms": 2.1,
         "packet_loss_pct": 0.0,
@@ -152,29 +144,7 @@ async def test_hmac_ingest_replay_skew_zerolog_and_hypertable_query(
     )
     assert pv_resp.status_code == 422
 
-    # 7. JSONB bounds & key validation: invalid port (>65535) or >20 entries or bad systemd unit rejected (422)
-    bad_port_payload = _valid_metric_dict()
-    bad_port_payload["port_socket_counts"] = {"70000": {"established": 1}}
-    bp_bytes = json.dumps(bad_port_payload).encode("utf-8")
-    bp_resp = await client.post(
-        "/api/v1/ingest/metrics",
-        content=bp_bytes,
-        headers=_sign_ingest_headers(server_id, agent_token, bp_bytes),
-    )
-    assert bp_resp.status_code == 422
-
-    oversized_ports_payload = _valid_metric_dict()
-    oversized_ports_payload["port_socket_counts"] = {
-        str(1000 + i): {"established": 1} for i in range(21)
-    }
-    op_bytes = json.dumps(oversized_ports_payload).encode("utf-8")
-    op_resp = await client.post(
-        "/api/v1/ingest/metrics",
-        content=op_bytes,
-        headers=_sign_ingest_headers(server_id, agent_token, op_bytes),
-    )
-    assert op_resp.status_code == 422
-
+    # 7. Bad systemd unit rejected (422)
     bad_unit_payload = _valid_metric_dict()
     bad_unit_payload["service_states"] = {"xray;id": "active"}
     bu_bytes = json.dumps(bad_unit_payload).encode("utf-8")
@@ -193,4 +163,4 @@ async def test_hmac_ingest_replay_skew_zerolog_and_hypertable_query(
     series = series_resp.json()
     assert series["server_id"] == server_id
     assert len(series["points"]) >= 1
-    assert series["points"][0]["sock_established_max"] == 184
+    assert series["points"][0]["cpu_pct_avg"] == 24.5

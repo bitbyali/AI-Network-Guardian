@@ -45,12 +45,7 @@ async def get_server_metrics(
             AVG(ram_pct)::double precision AS ram_pct_avg,
             AVG(disk_pct)::double precision AS disk_pct_avg,
             AVG(net_rx_bps)::double precision AS net_rx_bps_avg,
-            AVG(net_tx_bps)::double precision AS net_tx_bps_avg,
-            MAX(sock_established)::integer AS sock_established_max,
-            MAX(sock_syn_recv)::integer AS sock_syn_recv_max,
-            AVG(tcp_latency_ms)::double precision AS tcp_latency_ms_avg,
-            AVG(packet_loss_pct)::double precision AS packet_loss_pct_avg,
-            AVG(dns_resolve_ms)::double precision AS dns_resolve_ms_avg
+            AVG(net_tx_bps)::double precision AS net_tx_bps_avg
         FROM server_metrics
         WHERE server_id = :server_id
           AND ts >= :since_ts

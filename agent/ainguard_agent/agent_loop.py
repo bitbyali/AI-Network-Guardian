@@ -4,7 +4,7 @@ import signal
 from datetime import datetime, timezone
 
 from ainguard_agent.buffer import RingBuffer
-from ainguard_agent.collectors.network import NetworkRateCollector, collect_socket_aggregates
+from ainguard_agent.collectors.network import NetworkRateCollector
 from ainguard_agent.collectors.probes import measure_dns_latency_ms, measure_tcp_quality
 from ainguard_agent.collectors.services import collect_service_states
 from ainguard_agent.collectors.system import collect_system_metrics
@@ -45,9 +45,6 @@ class MonitoringAgent:
             collect_system_metrics, self._config.disk_mount_path
         )
         net_snap = await asyncio.to_thread(self._net_rates.sample)
-        sock_snap = await asyncio.to_thread(
-            collect_socket_aggregates, self._config.allowed_ports
-        )
 
         probe_snap, dns_ms, svc_states = await asyncio.gather(
             measure_tcp_quality(
@@ -80,11 +77,6 @@ class MonitoringAgent:
             net_tx_pps=net_snap.net_tx_pps,
             net_err_rate=net_snap.net_err_rate,
             net_drop_rate=net_snap.net_drop_rate,
-            sock_established=sock_snap.sock_established,
-            sock_syn_recv=sock_snap.sock_syn_recv,
-            sock_time_wait=sock_snap.sock_time_wait,
-            sock_close_wait=sock_snap.sock_close_wait,
-            port_socket_counts=sock_snap.port_socket_counts,
             tcp_latency_ms=probe_snap.tcp_latency_ms,
             tcp_jitter_ms=probe_snap.tcp_jitter_ms,
             packet_loss_pct=probe_snap.packet_loss_pct,

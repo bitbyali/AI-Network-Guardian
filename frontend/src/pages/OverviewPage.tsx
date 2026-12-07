@@ -18,11 +18,18 @@ export function OverviewPage() {
 
   const onlineCount = servers.filter((s) => s.status === "online").length;
   const latestList = Object.values(latestByServer);
-  const totalEstablished = latestList.reduce((acc, item) => acc + item.sock_established, 0);
   const totalThroughput = latestList.reduce(
     (acc, item) => acc + item.net_rx_bps + item.net_tx_bps,
     0,
   );
+  const avgCpu =
+    latestList.length > 0
+      ? latestList.reduce((acc, item) => acc + item.cpu_pct, 0) / latestList.length
+      : 0;
+  const avgRam =
+    latestList.length > 0
+      ? latestList.reduce((acc, item) => acc + item.ram_pct, 0) / latestList.length
+      : 0;
 
   const liveChartPoints = [...recentEvents]
     .reverse()
@@ -62,21 +69,21 @@ export function OverviewPage() {
 
         <LuxuryCard>
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium">{t("overview.activeSessions")}</span>
-            <Activity className="h-4 w-4 text-cyber-cyan" />
+            <span className="text-xs font-medium">{t("overview.liveThroughput")}</span>
+            <Cpu className="h-4 w-4 text-cyber-cyan" />
           </div>
-          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-sky-300">
-            {totalEstablished}
+          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-cyber-cyan">
+            {formatBandwidthBps(totalThroughput)}
           </p>
         </LuxuryCard>
 
         <LuxuryCard>
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium">{t("overview.liveThroughput")}</span>
-            <Cpu className="h-4 w-4 text-gold-400" />
+            <span className="text-xs font-medium">Avg CPU / RAM</span>
+            <Activity className="h-4 w-4 text-cyber-emerald" />
           </div>
-          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-gold-400">
-            {formatBandwidthBps(totalThroughput)}
+          <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-emerald-300">
+            {avgCpu.toFixed(1)}% / {avgRam.toFixed(1)}%
           </p>
         </LuxuryCard>
       </div>
@@ -125,7 +132,7 @@ export function OverviewPage() {
                   <div dir="ltr" className="text-end font-mono text-[11px] tabular-nums">
                     <span className="text-gold-400">CPU {ev.cpu_pct.toFixed(1)}%</span>
                     <span className="mx-1.5 text-slate-600">|</span>
-                    <span className="text-sky-300">EST {ev.sock_established}</span>
+                    <span className="text-sky-300">RAM {ev.ram_pct.toFixed(1)}%</span>
                   </div>
                 </div>
               ))}

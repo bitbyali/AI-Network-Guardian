@@ -20,7 +20,7 @@ from typing import Literal
 import httpx
 
 from ainguard_agent.buffer import RingBuffer
-from ainguard_agent.models import MetricSample, PortSocketCounts
+from ainguard_agent.models import MetricSample
 from ainguard_agent.signer import derive_signing_key
 from ainguard_agent.transport import HMACTransport
 
@@ -88,11 +88,6 @@ class SyntheticTelemetryGenerator:
         err_rate = 0.0
         drop_rate = max(0.0, round(self._rng.uniform(0.0, 0.2), 3))
 
-        established = max(10, int(190 + 25 * wave + self._rng.randint(-8, 8)))
-        syn_recv = max(0, self._rng.randint(1, 5))
-        time_wait = max(5, int(30 + self._rng.randint(-5, 6)))
-        close_wait = self._rng.randint(0, 2)
-
         latency_ms = max(2.0, round(19.5 + self._rng.gauss(0.0, 1.8), 2))
         jitter_ms = max(0.2, round(2.1 + abs(self._rng.gauss(0.0, 0.6)), 2))
         loss_pct = 0.0
@@ -110,13 +105,10 @@ class SyntheticTelemetryGenerator:
             dns_ms = round(self._rng.uniform(180.0, 420.0), 2)
             drop_rate = round(self._rng.uniform(25.0, 80.0), 3)
         elif active == "syn_flood":
-            syn_recv = self._rng.randint(650, 1200)
             rx_pps = round(rx_pps * 4.5, 2)
             drop_rate = round(self._rng.uniform(12.0, 45.0), 3)
 
         ram_used_mb = round((ram_pct / 100.0) * 4096.0, 2)
-        p443_est = max(0, established - 4)
-        p8443_est = established - p443_est
 
         return MetricSample(
             ts=ts if ts is not None else datetime.now(timezone.utc),
@@ -132,24 +124,6 @@ class SyntheticTelemetryGenerator:
             net_tx_pps=tx_pps,
             net_err_rate=err_rate,
             net_drop_rate=drop_rate,
-            sock_established=established,
-            sock_syn_recv=syn_recv,
-            sock_time_wait=time_wait,
-            sock_close_wait=close_wait,
-            port_socket_counts={
-                "443": PortSocketCounts(
-                    established=p443_est,
-                    syn_recv=syn_recv,
-                    time_wait=max(0, time_wait - 2),
-                    close_wait=close_wait,
-                ),
-                "8443": PortSocketCounts(
-                    established=p8443_est,
-                    syn_recv=0,
-                    time_wait=min(2, time_wait),
-                    close_wait=0,
-                ),
-            },
             tcp_latency_ms=latency_ms,
             tcp_jitter_ms=jitter_ms,
             packet_loss_pct=loss_pct,
@@ -278,13 +252,12 @@ async def run_simulator_cli(
             buf.push(sample.to_json_bytes())
             accepted = await transport.flush_cycle()
             logger.info(
-                "[DEV/SYNTHETIC %d/%d] scenario=%s cpu=%.1f%% ram=%.1f%% syn_recv=%d accepted=%d",
+                "[DEV/SYNTHETIC %d/%d] scenario=%s cpu=%.1f%% ram=%.1f%% accepted=%d",
                 idx,
                 samples,
                 scenario,
                 sample.cpu_pct,
                 sample.ram_pct,
-                sample.sock_syn_recv,
                 accepted,
             )
             if idx < samples:

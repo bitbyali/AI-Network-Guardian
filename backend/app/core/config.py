@@ -47,22 +47,16 @@ class Settings(BaseSettings):
     INITIAL_ADMIN_PASSWORD: str = "ChangeMe!Admin2026#Secure"
 
     REDIS_SSE_CHANNEL: str = "ainguard:events:live"
-    REDIS_ML_QUEUE: str = "ainguard:queue:ml_scoring"
-    REDIS_ML_TRAIN_QUEUE: str = "ainguard:queue:ml_training"
 
-    ML_ARTIFACTS_DIR: str = str(REPO_ROOT / "ml" / "artifacts")
-    ML_COLDSTART_MIN_SAMPLES: int = 15
-    ML_MIN_TRAIN_SAMPLES: int = 60
-    ML_ROLLING_WINDOW_SIZE: int = 120
-    ML_TRAIN_LOCK_TTL_SECONDS: int = 120
-    ALERT_COOLDOWN_SECONDS: int = 600
+    # TimescaleDB metric retention: older than this are dropped automatically
+    METRICS_RETENTION_DAYS: int = 10
 
-    GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.5-flash"
-    GEMINI_TIMEOUT_SECONDS: float = 15.0
-    ASSISTANT_RATE_LIMIT_REQUESTS: int = 10
-    ASSISTANT_RATE_LIMIT_WINDOW_SECONDS: int = 60
-    REPORT_EXPORT_MAX_ROWS: int = 5000
+    # Resource threshold percentages (0-100)
+    RESOURCE_CPU_THRESHOLD_PCT: float = 90.0
+    RESOURCE_RAM_THRESHOLD_PCT: float = 90.0
+    RESOURCE_DISK_THRESHOLD_PCT: float = 90.0
+    # Network throughput spike: multiplier over rolling 60-minute average
+    RESOURCE_NET_SPIKE_MULTIPLIER: float = 1.5
 
     @field_validator("AGENT_KEY_PEPPER")
     @classmethod

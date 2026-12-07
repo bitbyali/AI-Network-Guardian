@@ -107,48 +107,6 @@ export function ServerDetailsPage() {
             },
           ]}
         />
-
-        <TelemetryAreaChart
-          title={t("details.socketsChart")}
-          data={points}
-          timeKey="bucket"
-          emptyMessage={t("details.noMetrics")}
-          series={[
-            {
-              dataKey: "sock_established_max",
-              label: t("details.established"),
-              color: "#38BDF8",
-              formatter: (v) => String(Math.round(v)),
-            },
-            {
-              dataKey: "sock_syn_recv_max",
-              label: t("details.synRecv"),
-              color: "#F43F5E",
-              formatter: (v) => String(Math.round(v)),
-            },
-          ]}
-        />
-
-        <TelemetryAreaChart
-          title={t("details.qualityChart")}
-          data={points}
-          timeKey="bucket"
-          emptyMessage={t("details.noMetrics")}
-          series={[
-            {
-              dataKey: "tcp_latency_ms_avg",
-              label: t("details.latencyMs"),
-              color: "#F59E0B",
-              formatter: (v) => `${v.toFixed(1)} ms`,
-            },
-            {
-              dataKey: "packet_loss_pct_avg",
-              label: t("details.lossPct"),
-              color: "#F43F5E",
-              formatter: formatPercent,
-            },
-          ]}
-        />
       </div>
 
       {server ? (

@@ -12,6 +12,7 @@ from app.core.hmac_auth import verify_agent_hmac_request
 from app.db.session import get_db, get_redis
 from app.models.metric import ServerMetric
 from app.models.server import Server
+from app.api.v1.reporting import _update_outage_window, _update_resource_maxima
 from app.schemas.metric import IngestAcceptedResponse, MetricIngestPayload
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
@@ -30,7 +31,7 @@ async def ingest_metrics(
     """
     Non-blocking HMAC-authenticated telemetry ingestion endpoint.
     Validates strict Zero-Log schema, writes to TimescaleDB hypertable, publishes SSE event,
-    enqueues async ML scoring job, and returns 202 Accepted.
+    tracks server outage windows & resource maxima, and returns 202 Accepted.
     """
     settings = get_settings()
     server, raw_body = verified
@@ -53,15 +54,14 @@ async def ingest_metrics(
                 detail=f"Service(s) not in server allowlist: {disallowed}",
             )
 
+    # Capture previous status before mutation so outage windows can be tracked
+    previous_status = server.status
+
     ts_utc = (
         payload.ts.astimezone(timezone.utc)
         if payload.ts.tzinfo is not None
         else payload.ts.replace(tzinfo=timezone.utc)
     )
-
-    serialized_ports = {
-        port: bucket.model_dump() for port, bucket in payload.port_socket_counts.items()
-    }
 
     stmt = (
         pg_insert(ServerMetric)
@@ -78,17 +78,6 @@ async def ingest_metrics(
             net_tx_bps=payload.net_tx_bps,
             net_rx_pps=payload.net_rx_pps,
             net_tx_pps=payload.net_tx_pps,
-            net_err_rate=payload.net_err_rate,
-            net_drop_rate=payload.net_drop_rate,
-            sock_established=payload.sock_established,
-            sock_syn_recv=payload.sock_syn_recv,
-            sock_time_wait=payload.sock_time_wait,
-            sock_close_wait=payload.sock_close_wait,
-            port_socket_counts=serialized_ports,
-            tcp_latency_ms=payload.tcp_latency_ms,
-            tcp_jitter_ms=payload.tcp_jitter_ms,
-            packet_loss_pct=payload.packet_loss_pct,
-            dns_resolve_ms=payload.dns_resolve_ms,
             service_states=payload.service_states,
         )
         .on_conflict_do_nothing(index_elements=["ts", "server_id"])
@@ -97,6 +86,19 @@ async def ingest_metrics(
 
     server.last_seen_at = datetime.now(timezone.utc)
     server.status = "online"
+    await db.commit()
+
+    # Track outage window transitions & resource maxima
+    await _update_outage_window(db, server, previous_status, "online")
+    await _update_resource_maxima(
+        db,
+        server,
+        payload.cpu_pct,
+        payload.ram_pct,
+        payload.disk_pct,
+        payload.net_rx_bps,
+        payload.net_tx_bps,
+    )
     await db.commit()
 
     live_event = json.dumps(
@@ -109,12 +111,8 @@ async def ingest_metrics(
             "ram_pct": payload.ram_pct,
             "net_rx_bps": payload.net_rx_bps,
             "net_tx_bps": payload.net_tx_bps,
-            "sock_established": payload.sock_established,
-            "tcp_latency_ms": payload.tcp_latency_ms,
-            "packet_loss_pct": payload.packet_loss_pct,
         }
     )
     await redis.publish(settings.REDIS_SSE_CHANNEL, live_event)
-    await redis.lpush(settings.REDIS_ML_QUEUE, live_event)
 
     return IngestAcceptedResponse(server_id=server.id, ts=ts_utc)

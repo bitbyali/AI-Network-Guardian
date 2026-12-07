@@ -12,7 +12,6 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { refreshAuthSession } from "../lib/api";
 import type {
-  LiveAlertEvent,
   LiveTelemetryEvent,
   ServerRecord,
   SseConnectionState,
@@ -27,7 +26,6 @@ export interface LiveTelemetryState {
   connectionState: SseConnectionState;
   recentEvents: LiveTelemetryEvent[];
   latestByServer: Record<string, LiveTelemetryEvent>;
-  lastAlertEvent: LiveAlertEvent | null;
   disconnect: () => void;
 }
 
@@ -35,7 +33,6 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
   const [connectionState, setConnectionState] = useState<SseConnectionState>("offline");
   const [recentEvents, setRecentEvents] = useState<LiveTelemetryEvent[]>([]);
   const [latestByServer, setLatestByServer] = useState<Record<string, LiveTelemetryEvent>>({});
-  const [lastAlertEvent, setLastAlertEvent] = useState<LiveAlertEvent | null>(null);
   const queryClient = useQueryClient();
 
   const esRef = useRef<EventSource | null>(null);
@@ -61,7 +58,6 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
     if (clearBuffered) {
       setRecentEvents([]);
       setLatestByServer({});
-      setLastAlertEvent(null);
     }
   }, []);
 
@@ -133,12 +129,8 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
           return;
         }
         try {
-          const parsed = JSON.parse(evt.data) as LiveAlertEvent;
+          JSON.parse(evt.data);
           setConnectionState("connected");
-          setLastAlertEvent(parsed);
-          void queryClient.invalidateQueries({ queryKey: ["alerts"] });
-          void queryClient.invalidateQueries({ queryKey: ["anomalies"] });
-          void queryClient.invalidateQueries({ queryKey: ["reports-summary"] });
         } catch {
           // Ignore malformed event
         }
@@ -192,10 +184,9 @@ export function useLiveTelemetryStream(enabled: boolean): LiveTelemetryState {
       connectionState,
       recentEvents,
       latestByServer,
-      lastAlertEvent,
       disconnect,
     }),
-    [connectionState, recentEvents, latestByServer, lastAlertEvent, disconnect],
+    [connectionState, recentEvents, latestByServer, disconnect],
   );
 }
 

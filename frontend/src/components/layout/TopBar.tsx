@@ -1,10 +1,17 @@
-import { Globe, LogOut, Radio, ShieldCheck } from "lucide-react";
+import { Globe, LogOut, Menu, Radio, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "../../hooks/useAuth";
 import { useLiveTelemetry } from "../../hooks/useLiveTelemetry";
 
-export function TopBar() {
+interface TopBarProps {
+  /** Opens/closes the mobile navigation drawer. */
+  menuToggle?: () => void;
+  /** Whether the mobile drawer is currently open (drives `aria-expanded`). */
+  menuIsOpen?: boolean;
+}
+
+export function TopBar({ menuToggle, menuIsOpen = false }: TopBarProps) {
   const { t, i18n } = useTranslation();
   const { user, logout } = useAuth();
   const { connectionState } = useLiveTelemetry();
@@ -36,6 +43,19 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-white/[0.06] bg-obsidian-950/85 px-6 backdrop-blur-md">
       <div className="flex items-center gap-3">
+        {menuToggle && (
+          <button
+            type="button"
+            onClick={menuToggle}
+            data-testid="mobile-menu-btn"
+            aria-label={menuIsOpen ? t("mobile.closeMenu") : t("mobile.openMenu")}
+            aria-expanded={menuIsOpen}
+            className="lg:hidden inline-flex items-center justify-center rounded-xl border border-white/10 bg-obsidian-850 px-3 py-1.5 text-slate-200 transition hover:border-gold-400/40 hover:text-gold-400"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        )}
+
         <span
           className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium ${sseBadge.cls}`}
         >

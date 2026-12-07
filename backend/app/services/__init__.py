@@ -1,1 +1,1 @@
-"""Domain services for ML anomaly detection and alert deduplication."""
+"""Domain services for the backend application."""

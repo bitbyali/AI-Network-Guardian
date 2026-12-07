@@ -11,20 +11,151 @@ import {
   useRegisterServer,
   useRotateServerSecret,
   useServersList,
+  useServerMetrics,
 } from "../hooks/useServers";
-import { formatTimestamp } from "../i18n/formatters";
+import { useLiveTelemetry } from "../hooks/useLiveTelemetry";
+import { formatBandwidthBps } from "../i18n/formatters";
+import type { ServerRecord, ServerProvisionedResponse } from "../lib/types";
 import { ApiError } from "../lib/api";
-import type {
-  ServerProvisionedResponse,
-  SupportedLocale,
-  VpnType,
-} from "../lib/types";
+
+function sumThroughput(points: Array<{ net_rx_bps_avg: number; net_tx_bps_avg: number }>): number {
+  return points.reduce((acc, p) => acc + p.net_rx_bps_avg + p.net_tx_bps_avg, 0);
+}
+
+interface ServerMetricCardProps {
+  server: ServerRecord;
+  latest: {
+    cpu_pct: number;
+    ram_pct: number;
+    disk_pct: number;
+    net_rx_bps: number;
+    net_tx_bps: number;
+  } | null;
+  hourlyThroughput: number;
+  dailyThroughput: number;
+  isAdmin: boolean;
+  onRotate?: (serverId: string) => void;
+}
+
+export function ServerMetricCard({
+  server,
+  latest,
+  hourlyThroughput,
+  dailyThroughput,
+  isAdmin,
+  onRotate,
+}: ServerMetricCardProps) {
+  const { t } = useTranslation();
+  const cpu = latest?.cpu_pct ?? 0;
+  const ram = latest?.ram_pct ?? 0;
+  const disk = latest?.disk_pct ?? 0;
+  const liveBps = latest ? latest.net_rx_bps + latest.net_tx_bps : 0;
+
+  return (
+    <LuxuryCard className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate text-sm font-semibold text-slate-100">
+              {server.display_name}
+            </span>
+            <SyntheticNodeBadge slug={server.slug} />
+          </div>
+          <p dir="ltr" className="font-mono text-xs text-slate-400">
+            {server.slug} · {server.opaque_alias}
+          </p>
+        </div>
+        <StatusBadge status={server.status} />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div className="rounded-xl border border-white/[0.05] bg-obsidian-950 p-2">
+          <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+            <span>{t("details.cpu")}</span>
+            <span dir="ltr" className="font-mono">{cpu.toFixed(1)}%</span>
+          </div>
+          <div className="w-full bg-white/[0.03] rounded-full h-1.5 overflow-hidden">
+            <div
+              className="h-full bg-gold-500"
+              style={{ width: `${Math.min(100, cpu)}%` }}
+            />
+          </div>
+        </div>
+        <div className="rounded-xl border border-white/[0.05] bg-obsidian-950 p-2">
+          <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+            <span>{t("details.ram")}</span>
+            <span dir="ltr" className="font-mono">{ram.toFixed(1)}%</span>
+          </div>
+          <div className="w-full bg-white/[0.03] rounded-full h-1.5 overflow-hidden">
+            <div
+              className="h-full bg-cyber-cyan"
+              style={{ width: `${Math.min(100, ram)}%` }}
+            />
+          </div>
+        </div>
+        <div className="rounded-xl border border-white/[0.05] bg-obsidian-950 p-2">
+          <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+            <span>Disk</span>
+            <span dir="ltr" className="font-mono">{disk.toFixed(1)}%</span>
+          </div>
+          <div className="w-full bg-white/[0.03] rounded-full h-1.5 overflow-hidden">
+            <div
+              className="h-full bg-cyber-emerald"
+              style={{ width: `${Math.min(100, disk)}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-white/[0.05] pt-3 space-y-1">
+        <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <span>Live throughput</span>
+          <span dir="ltr" className="font-mono">
+            {formatBandwidthBps(liveBps)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <span>Hourly throughput</span>
+          <span dir="ltr" className="font-mono">
+            {formatBandwidthBps(hourlyThroughput)}
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <span>Daily throughput</span>
+          <span dir="ltr" className="font-mono">
+            {formatBandwidthBps(dailyThroughput)}
+          </span>
+        </div>
+      </div>
+
+      <div className="mt-auto flex items-center justify-between gap-2">
+        <Link
+          to={`/servers/${server.id}`}
+          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-obsidian-850 px-2.5 py-1.5 text-xs text-slate-200 hover:border-gold-400/40 hover:text-gold-400"
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          {t("servers.inspect")}
+        </Link>
+        {isAdmin && onRotate ? (
+          <button
+            type="button"
+            onClick={() => void onRotate(server.id)}
+            className="inline-flex items-center gap-1 rounded-lg border border-gold-400/30 bg-gold-500/10 px-2.5 py-1.5 text-xs text-gold-400 hover:bg-gold-500/20"
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            {t("servers.rotateSecret")}
+          </button>
+        ) : null}
+      </div>
+    </LuxuryCard>
+  );
+}
 
 export function ServersPage() {
-  const { t, i18n } = useTranslation();
-  const locale: SupportedLocale = i18n.language === "fa" ? "fa" : "en";
+  const { t } = useTranslation();
   const { isAdmin } = useAuth();
   const { data: servers = [] } = useServersList();
+  const { latestByServer } = useLiveTelemetry();
   const registerMutation = useRegisterServer();
   const rotateMutation = useRotateServerSecret();
 
@@ -36,7 +167,7 @@ export function ServersPage() {
   const [slug, setSlug] = useState("");
   const [endpointHost, setEndpointHost] = useState("");
   const [region, setRegion] = useState("eu");
-  const [vpnType, setVpnType] = useState<VpnType>("pasarguard");
+  const [vpnType, setVpnType] = useState<string>("pasarguard");
   const [servicesInput, setServicesInput] = useState("xray,nginx");
   const [intervalSec, setIntervalSec] = useState(10);
 
@@ -72,6 +203,35 @@ export function ServersPage() {
     setProvisioned(rotated);
   };
 
+  // Build per-server metric cards with hourly & daily throughput aggregation
+  const serverCards = servers.map((srv) => {
+    const latest = latestByServer[srv.id];
+    const latestMetric = latest
+      ? {
+          cpu_pct: latest.cpu_pct,
+          ram_pct: latest.ram_pct,
+          disk_pct: 0, // not in live telemetry; kept 0 until disk is streamed live
+          net_rx_bps: latest.net_rx_bps,
+          net_tx_bps: latest.net_tx_bps,
+        }
+      : null;
+
+    const hourly = useServerMetrics(srv.id, "1h", 60);
+    const daily = useServerMetrics(srv.id, "1h", 1440);
+
+    return (
+      <ServerMetricCard
+        key={srv.id}
+        server={srv}
+        latest={latestMetric}
+        hourlyThroughput={sumThroughput(hourly.data?.points ?? [])}
+        dailyThroughput={sumThroughput(daily.data?.points ?? [])}
+        isAdmin={isAdmin}
+        onRotate={handleRotate}
+      />
+    );
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -92,74 +252,15 @@ export function ServersPage() {
         ) : null}
       </div>
 
-      <LuxuryCard className="overflow-x-auto p-0">
-        {servers.length === 0 ? (
-          <p className="p-6 text-xs text-slate-400">{t("servers.empty")}</p>
-        ) : (
-          <table className="w-full text-start text-xs">
-            <thead>
-              <tr className="border-b border-white/[0.07] text-slate-400">
-                <th className="px-5 py-3.5 text-start font-medium">{t("servers.colNode")}</th>
-                <th className="px-5 py-3.5 text-start font-medium">{t("servers.colAlias")}</th>
-                <th className="px-5 py-3.5 text-start font-medium">{t("servers.colStack")}</th>
-                <th className="px-5 py-3.5 text-start font-medium">{t("servers.colRegion")}</th>
-                <th className="px-5 py-3.5 text-start font-medium">{t("servers.colStatus")}</th>
-                <th className="px-5 py-3.5 text-start font-medium">{t("servers.colLastSeen")}</th>
-                <th className="px-5 py-3.5 text-end font-medium">{t("servers.colActions")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.05]">
-              {servers.map((srv) => (
-                <tr key={srv.id} className="hover:bg-white/[0.02]">
-                  <td className="px-5 py-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-slate-100">{srv.display_name}</span>
-                      <SyntheticNodeBadge slug={srv.slug} />
-                    </div>
-                    <p dir="ltr" className="mt-0.5 font-mono text-[11px] text-slate-400">
-                      {srv.slug}
-                    </p>
-                  </td>
-                  <td className="px-5 py-4">
-                    <code dir="ltr" className="rounded bg-white/[0.05] px-2 py-0.5 font-mono text-[11px] text-sky-300">
-                      {srv.opaque_alias}
-                    </code>
-                  </td>
-                  <td className="px-5 py-4 font-mono uppercase text-slate-300">{srv.vpn_type}</td>
-                  <td className="px-5 py-4 font-mono uppercase text-slate-300">{srv.region}</td>
-                  <td className="px-5 py-4">
-                    <StatusBadge status={srv.status} />
-                  </td>
-                  <td className="px-5 py-4 font-mono text-slate-400">
-                    {formatTimestamp(srv.last_seen_at, locale)}
-                  </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center justify-end gap-2">
-                      <Link
-                        to={`/servers/${srv.id}`}
-                        className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-obsidian-850 px-2.5 py-1.5 text-xs text-slate-200 hover:border-gold-400/40 hover:text-gold-400"
-                      >
-                        <BarChart3 className="h-3.5 w-3.5" />
-                        {t("servers.inspect")}
-                      </Link>
-                      {isAdmin ? (
-                        <button
-                          type="button"
-                          onClick={() => void handleRotate(srv.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-gold-400/30 bg-gold-500/10 px-2.5 py-1.5 text-xs text-gold-400 hover:bg-gold-500/20"
-                        >
-                          <KeyRound className="h-3.5 w-3.5" />
-                          {t("servers.rotateSecret")}
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </LuxuryCard>
+      {servers.length === 0 ? (
+        <LuxuryCard className="p-12 text-center">
+          <p className="text-xs text-slate-400">{t("servers.empty")}</p>
+        </LuxuryCard>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {serverCards}
+        </div>
+      )}
 
       {showModal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
@@ -223,7 +324,7 @@ export function ServersPage() {
                   <label className="mb-1 block text-slate-300">{t("servers.vpnType")}</label>
                   <select
                     value={vpnType}
-                    onChange={(e) => setVpnType(e.target.value as VpnType)}
+                    onChange={(e) => setVpnType(e.target.value)}
                     className="w-full rounded-xl border border-white/10 bg-obsidian-950 px-3 py-2 text-slate-100"
                   >
                     <option value="pasarguard">PasarGuard</option>
@@ -278,7 +379,10 @@ export function ServersPage() {
         </div>
       ) : null}
 
-      <SecretVaultModal provisioned={provisioned} onClose={() => setProvisioned(null)} />
+      <SecretVaultModal
+        provisioned={provisioned}
+        onClose={() => setProvisioned(null)}
+      />
     </div>
   );
 }

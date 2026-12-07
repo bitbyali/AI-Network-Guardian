@@ -1,6 +1,5 @@
 import uuid
 from datetime import datetime
-from typing import Any
 
 from sqlalchemy import BigInteger, DateTime, Double, Float, ForeignKey, Index, Integer
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -10,7 +9,12 @@ from app.db.base import Base
 
 
 class ServerMetric(Base):
-    """TimescaleDB hypertable storing strictly Zero-Log operational server telemetry."""
+    """TimescaleDB hypertable storing strictly Zero-Log operational server telemetry.
+
+    Zero-Log invariant: NO client source IPs, DNS queries, packet payloads, socket
+    state aggregates, TCP latency, or packet loss are ever persisted. Only aggregate
+    node compute/storage/throughput telemetry is stored.
+    """
 
     __tablename__ = "server_metrics"
     __table_args__ = (
@@ -33,26 +37,11 @@ class ServerMetric(Base):
     disk_pct: Mapped[float] = mapped_column(Float, nullable=False)
     uptime_sec: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
-    # Network Throughput & Interface Error Counters
+    # Network Throughput
     net_rx_bps: Mapped[float] = mapped_column(Double, nullable=False)
     net_tx_bps: Mapped[float] = mapped_column(Double, nullable=False)
     net_rx_pps: Mapped[float] = mapped_column(Double, nullable=False)
     net_tx_pps: Mapped[float] = mapped_column(Double, nullable=False)
-    net_err_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-    net_drop_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
-
-    # Aggregate Socket State Counts ONLY (Zero-Log: NO client source IPs ever collected)
-    sock_established: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    sock_syn_recv: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    sock_time_wait: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    sock_close_wait: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    port_socket_counts: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-
-    # Unprivileged Probes
-    tcp_latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
-    tcp_jitter_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
-    packet_loss_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
-    dns_resolve_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     # Whitelisted Service Health
     service_states: Mapped[dict[str, str]] = mapped_column(JSONB, nullable=False, default=dict)

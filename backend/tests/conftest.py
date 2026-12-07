@@ -12,7 +12,7 @@ from app.main import app
 from app.models.user import User
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 async def test_users() -> dict[str, tuple[str, str]]:
     """Ensure deterministic admin and viewer test accounts exist."""
     settings = get_settings()
@@ -60,10 +60,15 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
         yield ac
 
 
-@pytest.fixture(scope="session", autouse=True)
-async def cleanup_connections() -> AsyncGenerator[None, None]:
+@pytest.fixture(autouse=True)
+async def flush_redis() -> AsyncGenerator[None, None]:
     redis = get_redis_client()
     await redis.flushdb()
     yield
-    await close_redis_client()
-    await engine.dispose()
+    # Teardown may run after pytest-asyncio has closed the event loop; guard
+    # against "Event loop is closed" so teardown never masks a real failure.
+    try:
+        await redis.aclose()
+    except RuntimeError:
+        pass
+

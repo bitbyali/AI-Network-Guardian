@@ -3,10 +3,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "../lib/api";
 import type {
   BucketInterval,
+  FleetHealthReport,
   MetricSeriesResponse,
   ServerCreatePayload,
   ServerProvisionedResponse,
+  ServerOutageWindow,
   ServerRecord,
+  ServerResourceMax,
 } from "../lib/types";
 
 export function useServersList() {
@@ -66,5 +69,31 @@ export function useRotateServerSecret() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["servers"] });
     },
+  });
+}
+
+export function useFleetHealthReport() {
+  return useQuery({
+    queryKey: ["reports", "fleet-health"],
+    queryFn: () => apiFetch<FleetHealthReport>("/api/v1/reports/telegram/fleet-health"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useOutages() {
+  return useQuery({
+    queryKey: ["reports", "outages"],
+    queryFn: () =>
+      apiFetch<ServerOutageWindow[]>("/api/v1/reports/outages"),
+    refetchInterval: 30_000,
+  });
+}
+
+export function useResourceMaxima() {
+  return useQuery({
+    queryKey: ["reports", "resource-maxima"],
+    queryFn: () =>
+      apiFetch<ServerResourceMax[]>("/api/v1/reports/resource-maxima"),
+    refetchInterval: 30_000,
   });
 }
