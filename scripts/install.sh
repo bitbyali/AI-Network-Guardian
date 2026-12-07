@@ -104,7 +104,6 @@ ok "Docker and Compose ready."
 # 4. Resolve project dir (clone if needed)
 # ---------------------------------------------------------
 if [[ ! -f "./docker-compose.yml" ]]; then
-  # If clone dir exists but is incomplete, remove it
   if [[ -d "$CLONE_DIR" ]]; then
     warn "Directory $CLONE_DIR already exists but appears incomplete."
     read -r -p "Remove $CLONE_DIR and re-clone? [y/N]: " redo_clone
@@ -116,7 +115,6 @@ if [[ ! -f "./docker-compose.yml" ]]; then
       if [[ ! -f "./docker-compose.yml" ]]; then
         die "docker-compose.yml not found in $CLONE_DIR. Please check the directory manually."
       fi
-      # Already inside the dir, skip clone
       SKIP_CLONE=1
     fi
   fi
@@ -208,9 +206,18 @@ ok ".env configured."
 info "Building and starting stack (this may take several minutes on VPS)..."
 docker compose up -d --build
 
+# Check migrate exit status
+MIGRATE_STATUS=$(docker inspect -f '{{.State.ExitCode}}' ainguard-migrate 2>/dev/null || echo "unknown")
+if [[ "$MIGRATE_STATUS" == "0" ]]; then
+  ok "Database migration completed successfully."
+else
+  warn "Migration container exited with code $MIGRATE_STATUS. Check logs: docker logs ainguard-migrate"
+fi
+
 # ---------------------------------------------------------
 # 10. Optional SSL (if domain)
 # ---------------------------------------------------------
+SSL_SUCCESS=false
 if $SSL; then
   printf '\n%s--- SSL Certificate ---%s\n' "$C_BOLD" "$C_RESET"
   read -r -p "Install SSL via Certbot now? [y/N]: " want_ssl
@@ -220,14 +227,23 @@ if $SSL; then
       install_pkg python3-certbot-nginx 2>/dev/null || true
     fi
     if command -v certbot >/dev/null 2>&1; then
-      certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" || \
-      warn "Certbot failed; check DNS A record."
-      mkdir -p /etc/ainguard/certs
-      cp "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" /etc/ainguard/certs/fullchain.pem
-      cp "/etc/letsencrypt/live/$DOMAIN/privkey.pem" /etc/ainguard/certs/privkey.pem
-      chmod 644 /etc/ainguard/certs/fullchain.pem; chmod 600 /etc/ainguard/certs/privkey.pem
-      docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-      ok "SSL installed for $DOMAIN."
+      # Try nginx plugin first, fallback to standalone
+      if certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" 2>/dev/null; then
+        SSL_SUCCESS=true
+      elif certbot certonly --standalone -d "$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" 2>/dev/null; then
+        SSL_SUCCESS=true
+      else
+        warn "Certbot failed. Check DNS A record points to this server IP."
+      fi
+
+      if $SSL_SUCCESS; then
+        mkdir -p /etc/ainguard/certs
+        cp "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" /etc/ainguard/certs/fullchain.pem
+        cp "/etc/letsencrypt/live/$DOMAIN/privkey.pem" /etc/ainguard/certs/privkey.pem
+        chmod 644 /etc/ainguard/certs/fullchain.pem; chmod 600 /etc/ainguard/certs/privkey.pem
+        docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+        ok "SSL installed for $DOMAIN."
+      fi
     fi
   fi
 fi
@@ -242,9 +258,19 @@ if [[ "$want_agent" == "y" || "$want_agent" == "Y" ]]; then
   read -r -p "Server ID [node-local-01]: " SID; SID="${SID:-node-local-01}"
   read -r -s -p "Agent Token (blank=generate): " TOK; printf '\n'
   [[ -z "$TOK" ]] && TOK="agk_$(generate_secret)"
-  export AINGUARD_BACKEND_URL="$BACKEND" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
-  sudo bash scripts/install-node.sh --sync-env || warn "Agent install had issues."
-  ok "Agent configured for $BACKEND."
+
+  # Write agent env vars to .env file so install-node.sh can read them
+  sed -i "s#^AINGUARD_BACKEND_URL=.*#AINGUARD_BACKEND_URL=${BACKEND}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_BACKEND_URL=${BACKEND}" >> "$ENV_FILE"
+  sed -i "s#^AINGUARD_SERVER_ID=.*#AINGUARD_SERVER_ID=${SID}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_SERVER_ID=${SID}" >> "$ENV_FILE"
+  sed -i "s#^AINGUARD_AGENT_TOKEN=.*#AINGUARD_AGENT_TOKEN=${TOK}#" "$ENV_FILE" 2>/dev/null || echo "AINGUARD_AGENT_TOKEN=${TOK}" >> "$ENV_FILE"
+
+  if [[ -f "scripts/install-node.sh" ]]; then
+    export AINGUARD_BACKEND_URL="$BACKEND" AINGUARD_SERVER_ID="$SID" AINGUARD_AGENT_TOKEN="$TOK" AINGUARD_NONINTERACTIVE_STDIN=1
+    sudo bash scripts/install-node.sh --sync-env || warn "Agent install had issues. Check /root/ai-network-guardian/scripts/install-node.sh"
+    ok "Agent configured for $BACKEND."
+  else
+    warn "scripts/install-node.sh not found."
+  fi
 fi
 
 # ---------------------------------------------------------
@@ -256,4 +282,7 @@ printf '%s=================================================================%s\n'
 printf '  🌐 Panel : %s\n' "$ACCESS"
 printf '  👤 User  : %s\n' "$ADMIN_USER"
 printf '  🔐 Env   : %s/.env (chmod 600)\n' "$(pwd)"
+if $SSL && ! $SSL_SUCCESS; then
+  printf '  ⚠️  SSL   : Not installed (certbot nginx plugin missing)\n'
+fi
 printf '\nLogs:  docker compose logs -f\n\n'
