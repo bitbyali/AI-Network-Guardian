@@ -119,7 +119,7 @@ set_env_raw() {
     if [[ ! -f "$file" ]]; then
       : > "$file"
     fi
-    KEY="$key" VAL="$raw_value" awk '
+    if KEY="$key" VAL="$raw_value" awk '
       BEGIN { updated = 0 }
       {
         if ($0 !~ /^[[:space:]]*#/) {
@@ -145,10 +145,14 @@ set_env_raw() {
           print ENVIRON["KEY"] "=" ENVIRON["VAL"]
         }
       }
-    ' "$file" > "$tmp_file"
-    chmod 600 "$tmp_file"
-    mv -f "$tmp_file" "$file"
-    chmod 600 "$file"
+    ' "$file" > "$tmp_file"; then
+      chmod 600 "$tmp_file"
+      mv -f "$tmp_file" "$file"
+      chmod 600 "$file"
+    else
+      rm -f "$tmp_file"
+      return 1
+    fi
   )
 }
 
@@ -559,17 +563,15 @@ do_update_panel() {
     local prev_head new_head
     prev_head="$(git rev-parse HEAD 2>/dev/null || echo none)"
     info "Pulling latest updates from repository..."
-    # Reset harmless chmod-only mode flips on scripts/*.sh so fast-forward pull succeeds cleanly
-    git -c core.fileMode=false status >/dev/null 2>&1 || true
-    git checkout -- scripts/*.sh 2>/dev/null || true
-    if git fetch --all --prune >/dev/null 2>&1 && git -c core.fileMode=false pull --ff-only; then
+    # Sync tracked files cleanly while leaving gitignored .env completely untouched
+    if git fetch origin main >/dev/null 2>&1 && git reset --hard origin/main >/dev/null 2>&1; then
       new_head="$(git rev-parse HEAD 2>/dev/null || echo none)"
       ok "Repository updated to $(git rev-parse --short HEAD 2>/dev/null || echo latest)."
       if [[ "$prev_head" != "$new_head" && -f "${PROJECT_DIR}/scripts/install.sh" ]]; then
         AINGUARD_POST_PULL=1 exec bash "${PROJECT_DIR}/scripts/install.sh" --resume-update
       fi
     else
-      warn "git pull skipped or local changes present; rebuilding local checkout."
+      warn "git fetch/reset skipped; rebuilding local checkout."
     fi
   fi
 
