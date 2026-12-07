@@ -6,7 +6,7 @@
 
 umask 077
 
-REPO_URL="https://github.com/bitbyali/ai-network-guardian.git"
+REPO_URL="https://github.com/bitbyali/AI-Network-Guardian.git"
 CLONE_DIR="${AINGUARD_INSTALL_DIR:-ai-network-guardian}"
 
 C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_CYAN=$'\033[36m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_RED=$'\033[31m'
@@ -72,7 +72,7 @@ main_menu() {
     printf '\n%s%s=================================================================%s\n' "$C_BOLD" "$C_CYAN" "$C_RESET"
     printf '%s        AI Network Guardian — Interactive Manager%s\n' "$C_BOLD" "$C_RESET"
     printf '%s=================================================================%s\n\n' "$C_CYAN" "$C_RESET"
-    printf '  %s1.%s Install Fresh Panel (with auto agent)\n' "$C_BOLD" "$C_RESET"
+    printf '  %s1.%s Install Fresh Panel\n' "$C_BOLD" "$C_RESET"
     printf '  %s2.%s Update Existing Panel\n' "$C_BOLD" "$C_RESET"
     printf '  %s3.%s Certificate Settings (SSL / Certbot)\n' "$C_BOLD" "$C_RESET"
     printf '  %s4.%s Install Monitoring Agent (Node)\n' "$C_BOLD" "$C_RESET"
@@ -173,14 +173,14 @@ do_build() {
 check_panel_health() {
   local tries=0
   while [[ $tries -lt 30 ]]; do
-    if curl -sf "http://127.0.0.1:8000/api/v1/health" >/dev/null 2>&1; then
+    if curl -sf "http://127.0.0.1:8080/api/v1/health" >/dev/null 2>&1; then
       ok "Panel backend is responding."
       return 0
     fi
     tries=$((tries + 1))
     sleep 2
   done
-  warn "Panel backend not responding yet. Check: docker compose logs backend"
+  warn "Panel backend not responding yet via nginx:8080. Check: docker compose logs backend nginx"
   return 1
 }
 
@@ -194,7 +194,8 @@ do_certs() {
       [[ -z "$cd" ]] && return
       if ! command -v certbot >/dev/null 2>&1; then install_pkg certbot || warn "certbot failed."; install_pkg python3-certbot-nginx 2>/dev/null || true; fi
       if command -v certbot >/dev/null 2>&1; then
-        if certbot certonly --nginx -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null || certbot certonly --standalone -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null; then
+        if certbot certonly --nginx -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null || \
+           certbot certonly --standalone -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null; then
           mkdir -p /etc/ainguard/certs
           cp "/etc/letsencrypt/live/$cd/fullchain.pem" /etc/ainguard/certs/fullchain.pem
           cp "/etc/letsencrypt/live/$cd/privkey.pem" /etc/ainguard/certs/privkey.pem
@@ -203,7 +204,22 @@ do_certs() {
           sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${cd}\"]#" "$ENV_FILE"; sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
           docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
           ok "SSL for $cd."
-        else warn "Certbot failed."; fi
+        else
+          # Check if cert already exists (renewal not due)
+          if [[ -f "/etc/letsencrypt/live/$cd/fullchain.pem" ]]; then
+            ok "Certificate already exists for $cd."
+            mkdir -p /etc/ainguard/certs
+            cp "/etc/letsencrypt/live/$cd/fullchain.pem" /etc/ainguard/certs/fullchain.pem
+            cp "/etc/letsencrypt/live/$cd/privkey.pem" /etc/ainguard/certs/privkey.pem
+            chmod 644 /etc/ainguard/certs/fullchain.pem; chmod 600 /etc/ainguard/certs/privkey.pem
+            sed -i "s/^APP_ENV=.*/APP_ENV=production/" "$ENV_FILE"; sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=true/" "$ENV_FILE"
+            sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${cd}\"]#" "$ENV_FILE"; sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
+            docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+            ok "SSL configured from existing cert for $cd."
+          else
+            warn "Certbot failed. Check DNS A record."
+          fi
+        fi
       fi
       ;;
     2) certbot renew --quiet 2>/dev/null || warn "renew warnings."; docker compose -f docker-compose.yml -f docker-compose.prod.yml restart nginx 2>/dev/null || true; ok "Renewed." ;;
@@ -223,7 +239,6 @@ do_certs() {
 # Agent installer (supports non-interactive via env vars)
 # ---------------------------------------------------------
 do_install_agent() {
-  # Non-interactive mode: use env vars if provided
   if [[ "${AINGUARD_NONINTERACTIVE_STDIN:-0}" == "1" ]]; then
     : "${AINGUARD_BACKEND_URL:?AINGUARD_BACKEND_URL is required for non-interactive agent install}"
     : "${AINGUARD_SERVER_ID:?AINGUARD_SERVER_ID is required for non-interactive agent install}"
@@ -250,7 +265,7 @@ do_install_agent() {
 }
 
 # ---------------------------------------------------------
-# Fresh install flow (auto-installs agent with defaults)
+# Fresh install flow
 # ---------------------------------------------------------
 do_fresh_install() {
   clean_previous
@@ -265,7 +280,8 @@ do_fresh_install() {
   if [[ "$ws" == "y" || "$ws" == "Y" ]]; then
     cd="${DOMAIN:-}"; [[ -z "$cd" ]] && read -r -p "Domain: " cd
     if [[ -n "$cd" ]] && command -v certbot >/dev/null 2>&1; then
-      if certbot certonly --nginx -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null || certbot certonly --standalone -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null; then
+      if certbot certonly --nginx -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null || \
+         certbot certonly --standalone -d "$cd" --non-interactive --agree-tos --email "admin@$cd" 2>/dev/null; then
         mkdir -p /etc/ainguard/certs
         cp "/etc/letsencrypt/live/$cd/fullchain.pem" /etc/ainguard/certs/fullchain.pem
         cp "/etc/letsencrypt/live/$cd/privkey.pem" /etc/ainguard/certs/privkey.pem
@@ -274,7 +290,19 @@ do_fresh_install() {
         sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${cd}\"]#" "$ENV_FILE"; sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
         docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
         ok "SSL for $cd."
-      else warn "Certbot failed."; fi
+      else
+        if [[ -f "/etc/letsencrypt/live/$cd/fullchain.pem" ]]; then
+          ok "Certificate already exists for $cd."
+          mkdir -p /etc/ainguard/certs
+          cp "/etc/letsencrypt/live/$cd/fullchain.pem" /etc/ainguard/certs/fullchain.pem
+          cp "/etc/letsencrypt/live/$cd/privkey.pem" /etc/ainguard/certs/privkey.pem
+          chmod 644 /etc/ainguard/certs/fullchain.pem; chmod 600 /etc/ainguard/certs/privkey.pem
+          sed -i "s/^APP_ENV=.*/APP_ENV=production/" "$ENV_FILE"; sed -i "s/^COOKIE_SECURE=.*/COOKIE_SECURE=true/" "$ENV_FILE"
+          sed -i "s#^CORS_ORIGINS=.*#CORS_ORIGINS=[\"https://${cd}\"]#" "$ENV_FILE"; sed -i "s#^NGINX_CERTS_DIR=.*#NGINX_CERTS_DIR=/etc/ainguard/certs#" "$ENV_FILE"
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+          ok "SSL configured from existing cert for $cd."
+        else warn "Certbot failed."; fi
+      fi
     fi
   fi
 
@@ -308,9 +336,6 @@ print_summary() {
   printf '  🌐 Panel : %s\n' "${ACCESS:-http://127.0.0.1:8080}"
   printf '  👤 User  : %s\n' "${ADMIN_USER:-N/A}"
   printf '  🔐 Env   : %s\n' "$ENV_FILE"
-  if [[ -n "${AUTO_SID:-}" ]]; then
-    printf '  🛰️  Agent  : %s (ID: %s)\n' "${AUTO_BE:-N/A}" "$AUTO_SID"
-  fi
   printf '\nLogs: docker compose logs -f\n\n'
 }
 
