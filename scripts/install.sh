@@ -105,12 +105,22 @@ ok "Docker and Compose ready."
 # ---------------------------------------------------------
 if [[ ! -f "./docker-compose.yml" ]]; then
   if [[ -d "$CLONE_DIR" ]]; then
-    warn "Directory $CLONE_DIR already exists. Entering it..."
-    cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
-  else
+    warn "Directory $CLONE_DIR already exists but docker-compose.yml not found in current dir."
+    read -r -p "Remove and re-clone? [y/N]: " redo_clone
+    if [[ "$redo_clone" == "y" || "$redo_clone" == "Y" ]]; then
+      rm -rf "$CLONE_DIR"
+    else
+      cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
+      if [[ ! -f "./docker-compose.yml" ]]; then
+        die "docker-compose.yml not found in $CLONE_DIR. Please check the directory manually."
+      fi
+    fi
+  fi
+
+  if [[ ! -d "$CLONE_DIR" ]]; then
     info "Cloning repository..."
     if ! git clone "$REPO_URL" "$CLONE_DIR" 2>&1; then
-      die "git clone failed. Check network and repository access."
+      die "git clone failed. Check network connectivity and repository access."
     fi
     cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
   fi
