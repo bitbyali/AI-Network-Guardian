@@ -239,11 +239,16 @@ fi
 cd "$PROJECT_DIR" || die "Cannot enter $PROJECT_DIR"
 ENV_FILE="${PROJECT_DIR}/.env"
 
+# If a previous sudo agent-sync changed .env ownership to root, restore it to the project directory owner
+if [[ -e "$ENV_FILE" ]] && [[ ! -r "$ENV_FILE" || ! -w "$ENV_FILE" ]]; then
+  run_priv chown "$(id -u):$(id -g)" "$ENV_FILE" 2>/dev/null || true
+  chmod 600 "$ENV_FILE" 2>/dev/null || true
+fi
+
 ensure_repo_permissions() {
   # Ensure non-root container UIDs (e.g. nginx UID 101) can traverse and read bind-mounted configs
   chmod 755 "$PROJECT_DIR" "$PROJECT_DIR/deploy" "$PROJECT_DIR/deploy/nginx" "$PROJECT_DIR/scripts" 2>/dev/null || true
   chmod 644 "$PROJECT_DIR"/deploy/nginx/*.conf "$PROJECT_DIR"/docker-compose*.yml 2>/dev/null || true
-  chmod 755 "$PROJECT_DIR"/scripts/*.sh 2>/dev/null || true
 }
 ensure_repo_permissions
 
@@ -554,11 +559,13 @@ do_update_panel() {
     local prev_head new_head
     prev_head="$(git rev-parse HEAD 2>/dev/null || echo none)"
     info "Pulling latest updates from repository..."
-    if git fetch --all --prune >/dev/null 2>&1 && git pull --ff-only; then
+    # Reset harmless chmod-only mode flips on scripts/*.sh so fast-forward pull succeeds cleanly
+    git -c core.fileMode=false status >/dev/null 2>&1 || true
+    git checkout -- scripts/*.sh 2>/dev/null || true
+    if git fetch --all --prune >/dev/null 2>&1 && git -c core.fileMode=false pull --ff-only; then
       new_head="$(git rev-parse HEAD 2>/dev/null || echo none)"
       ok "Repository updated to $(git rev-parse --short HEAD 2>/dev/null || echo latest)."
       if [[ "$prev_head" != "$new_head" && -f "${PROJECT_DIR}/scripts/install.sh" ]]; then
-        chmod 755 "${PROJECT_DIR}/scripts/install.sh" 2>/dev/null || true
         AINGUARD_POST_PULL=1 exec bash "${PROJECT_DIR}/scripts/install.sh" --resume-update
       fi
     else

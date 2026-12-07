@@ -649,6 +649,14 @@ write_dual_env_files() {
   set_env_raw "AINGUARD_PROBE_TCP_PORT"   "$(format_env_single_quoted "${probe_port:-443}")" "$local_env"
   set_env_raw "AINGUARD_PROBE_DNS_QNAME"  "$(format_env_single_quoted "${probe_dns:-cloudflare.com}")" "$local_env"
   chmod 600 "$local_env"
+  # Preserve ownership of local .env to match PROJECT_DIR owner when invoked via sudo
+  if (( EUID == 0 )) && command -v stat >/dev/null 2>&1; then
+    local dir_owner
+    dir_owner="$(stat -c '%u:%g' "$PROJECT_DIR" 2>/dev/null || true)"
+    if [[ -n "$dir_owner" ]]; then
+      chown "$dir_owner" "$local_env" 2>/dev/null || true
+    fi
+  fi
   ok "Saved editable node credentials in ${local_env} (permissions: 0600)."
 
   # 2. Write /etc/ainguard/agent.env with strict 0600 permissions for ainguard-agent
