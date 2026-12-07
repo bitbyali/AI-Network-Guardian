@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # AI Network Guardian — One-Liner Interactive Installer
+# Auto-installs required dependencies (git, docker, compose)
 # Usage: bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install.sh)
 # ==============================================================================
 
@@ -19,13 +20,90 @@ die()   { printf '%s[ERROR]%s %s\n' "$C_RED" "$C_RESET" "$*" >&2; exit 1; }
 generate_secret() { python3 -c "import secrets; print(secrets.token_hex(32))" 2>/dev/null || openssl rand -hex 32; }
 
 # ---------------------------------------------------------
-# 1. Resolve project dir (clone if needed)
+# 0. Detect OS / package manager
+# ---------------------------------------------------------
+detect_pkg() {
+  if command -v apt-get >/dev/null 2>&1; then PKG_MGR="apt"
+  elif command -v yum >/dev/null 2>&1; then PKG_MGR="yum"
+  elif command -v dnf >/dev/null 2>&1; then PKG_MGR="dnf"
+  elif command -v pacman >/dev/null 2>&1; then PKG_MGR="pacman"
+  else die "No supported package manager found (apt/yum/dnf/pacman)."; fi
+}
+
+install_pkg() {
+  local pkg="$1"
+  case "$PKG_MGR" in
+    apt)  DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$pkg" >/dev/null 2>&1 ;;
+    yum)  yum install -y -q "$pkg" >/dev/null 2>&1 ;;
+    dnf)  dnf install -y -q "$pkg" >/dev/null 2>&1 ;;
+    pacman) pacman -S --noconfirm "$pkg" >/dev/null 2>&1 ;;
+  esac
+}
+
+detect_pkg
+
+# ---------------------------------------------------------
+# 1. Ensure git
+# ---------------------------------------------------------
+if ! command -v git >/dev/null 2>&1; then
+  info "Installing git..."
+  install_pkg git || die "Failed to install git."
+  ok "git installed."
+fi
+
+# ---------------------------------------------------------
+# 2. Ensure docker
+# ---------------------------------------------------------
+if ! command -v docker >/dev/null 2>&1; then
+  info "Installing Docker..."
+  case "$PKG_MGR" in
+    apt)
+      DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl gnupg lsb-release >/dev/null 2>&1
+      install -m 0755 -d /etc/apt/keyrings
+      curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+      echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | tee /etc/apt/sources.list.d/docker.list > /dev/null
+      DEBIAN_FRONTEND=noninteractive apt-get update -qq >/dev/null 2>&1
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null 2>&1
+      ;;
+    yum|dnf)
+      $PKG_MGR install -y -q docker >/dev/null 2>&1 || die "Failed to install docker via $PKG_MGR"
+      ;;
+    pacman)
+      pacman -S --noconfirm docker >/dev/null 2>&1 || die "Failed to install docker via pacman"
+      ;;
+  esac
+  systemctl enable --now docker 2>/dev/null || true
+  ok "Docker installed."
+fi
+
+docker info >/dev/null 2>&1 || die "Docker daemon not running. Start it with: systemctl start docker"
+
+# ---------------------------------------------------------
+# 3. Ensure docker compose v2
+# ---------------------------------------------------------
+if ! docker compose version >/dev/null 2>&1; then
+  info "Installing Docker Compose plugin..."
+  case "$PKG_MGR" in
+    apt)
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker-compose-plugin >/dev/null 2>&1 || die "Failed to install docker compose plugin."
+      ;;
+    yum|dnf)
+      $PKG_MGR install -y -q docker-compose-plugin >/dev/null 2>&1 || die "Failed to install docker compose plugin."
+      ;;
+    pacman)
+      pacman -S --noconfirm docker-compose >/dev/null 2>&1 || die "Failed to install docker compose via pacman."
+      ;;
+  esac
+  ok "Docker Compose installed."
+fi
+
+ok "Docker and Compose ready."
+
+# ---------------------------------------------------------
+# 4. Resolve project dir (clone if needed)
 # ---------------------------------------------------------
 if [[ ! -f "./docker-compose.yml" ]]; then
-  if ! command -v git >/dev/null 2>&1; then
-    die "git is not installed. Install it first (e.g., apt-get install -y git)."
-  fi
-
   if [[ -d "$CLONE_DIR" ]]; then
     warn "Directory $CLONE_DIR already exists. Entering it..."
     cd "$CLONE_DIR" || die "cannot enter $CLONE_DIR"
@@ -39,15 +117,7 @@ if [[ ! -f "./docker-compose.yml" ]]; then
 fi
 
 # ---------------------------------------------------------
-# 2. Check Docker
-# ---------------------------------------------------------
-command -v docker >/dev/null 2>&1 || die "Docker not installed."
-docker compose version >/dev/null 2>&1 || die "Docker Compose v2+ not installed."
-docker info >/dev/null 2>&1 || die "Docker daemon not running."
-ok "Docker ready."
-
-# ---------------------------------------------------------
-# 3. Clean previous installation if exists
+# 5. Clean previous installation if exists
 # ---------------------------------------------------------
 if [[ -f ".env" ]] || docker image inspect ainguard-backend:local >/dev/null 2>&1; then
   warn "Previous installation detected. Cleaning old containers and volumes..."
@@ -57,7 +127,7 @@ if [[ -f ".env" ]] || docker image inspect ainguard-backend:local >/dev/null 2>&
 fi
 
 # ---------------------------------------------------------
-# 4. Network: Domain or IP
+# 6. Network: Domain or IP
 # ---------------------------------------------------------
 printf '\n%s--- Access Method ---%s\n' "$C_BOLD" "$C_RESET"
 printf '  1) Domain (e.g. example.domain.com)\n'
@@ -71,7 +141,7 @@ esac
 [[ -z "${DOMAIN:-}" && -z "${IP:-}" ]] && die "Empty target."
 
 # ---------------------------------------------------------
-# 5. Admin credentials
+# 7. Admin credentials
 # ---------------------------------------------------------
 printf '\n%s--- Admin Account ---%s\n' "$C_BOLD" "$C_RESET"
 read -r -p "Username (3-64): " ADMIN_USER
@@ -81,7 +151,7 @@ read -r -s -p "Confirm: " ADMIN_CONF; printf '\n'
 [[ ${#ADMIN_PASS} -ge 8 && ${#ADMIN_PASS} -le 128 ]] || die "Bad password length."
 
 # ---------------------------------------------------------
-# 6. Configure .env
+# 8. Configure .env
 # ---------------------------------------------------------
 ENV_FILE=".env"
 cp .env.example "$ENV_FILE" 2>/dev/null || true
@@ -103,7 +173,6 @@ gen_if_placeholder REDIS_PASSWORD "CHANGE_ME_STRONG_REDIS_PASSWORD" "$ENV_FILE"
 gen_if_placeholder JWT_SECRET_KEY "0123456789abcdef" "$ENV_FILE"
 gen_if_placeholder AGENT_KEY_PEPPER "fedcba9876543210" "$ENV_FILE"
 
-# Fix DATABASE_URL / REDIS_URL if they contain placeholders
 sed -i "s#postgresql+asyncpg://ainguard:CHANGE_ME_STRONG_DB_PASSWORD@127.0.0.1:5432/ainguard#postgresql+asyncpg://ainguard:$(grep '^POSTGRES_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)@127.0.0.1:5432/ainguard#" "$ENV_FILE" 2>/dev/null || true
 sed -i "s#redis://:CHANGE_ME_STRONG_REDIS_PASSWORD@127.0.0.1:6379/0#redis://:$(grep '^REDIS_PASSWORD=' "$ENV_FILE" | cut -d= -f2-)@127.0.0.1:6379/0#" "$ENV_FILE" 2>/dev/null || true
 
@@ -120,22 +189,21 @@ fi
 ok ".env configured."
 
 # ---------------------------------------------------------
-# 7. Build & run
+# 9. Build & run
 # ---------------------------------------------------------
 info "Building and starting stack (this may take several minutes on VPS)..."
 docker compose up -d --build
 
 # ---------------------------------------------------------
-# 8. Optional SSL (if domain)
+# 10. Optional SSL (if domain)
 # ---------------------------------------------------------
 if $SSL; then
   printf '\n%s--- SSL Certificate ---%s\n' "$C_BOLD" "$C_RESET"
   read -r -p "Install SSL via Certbot now? [y/N]: " want_ssl
   if [[ "$want_ssl" == "y" || "$want_ssl" == "Y" ]]; then
     if ! command -v certbot >/dev/null 2>&1; then
-      apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq certbot python3-certbot-nginx >/dev/null 2>&1 || \
-      yum install -y certbot python3-certbot-nginx >/dev/null 2>&1 || \
-      warn "certbot install failed; install manually later."
+      install_pkg certbot || warn "certbot install failed; install manually later."
+      install_pkg python3-certbot-nginx 2>/dev/null || true
     fi
     if command -v certbot >/dev/null 2>&1; then
       certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" || \
@@ -151,7 +219,7 @@ if $SSL; then
 fi
 
 # ---------------------------------------------------------
-# 9. Optional local agent
+# 11. Optional local agent
 # ---------------------------------------------------------
 printf '\n%s--- Monitoring Agent (Node) ---%s\n' "$C_BOLD" "$C_RESET"
 read -r -p "Install local agent on this server? [y/N]: " want_agent
@@ -166,7 +234,7 @@ if [[ "$want_agent" == "y" || "$want_agent" == "Y" ]]; then
 fi
 
 # ---------------------------------------------------------
-# 10. Summary
+# 12. Summary
 # ---------------------------------------------------------
 printf '\n%s=================================================================%s\n' "$C_GREEN" "$C_RESET"
 printf '%s✅ AI Network Guardian is ready!%s\n' "$C_BOLD" "$C_RESET"
