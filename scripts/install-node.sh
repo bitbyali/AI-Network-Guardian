@@ -29,6 +29,7 @@ PLACEHOLDER_UUID="00000000-0000-0000-0000-000000000000"
 PLACEHOLDER_TOKEN="agk_REPLACE_WITH_ONE_TIME_PROVISIONED_TOKEN"
 
 SYNC_ONLY=0
+PROVISION_FROM_ENV=0
 
 if [[ -t 1 ]]; then
   C_RESET=$'\033[0m'
@@ -56,16 +57,23 @@ usage() {
 Usage: $(basename "$0") [--sync-env] [--help]
 
 Options:
-  --sync-env   Sync AINGUARD_* credentials from local .env to ${AGENT_ENV_FILE}
-               (mode 0600, owner ${AGENT_USER}), restart ainguard-agent if present,
-               and print the Main Panel connection summary without prompting.
-  --help       Show this help message.
+  --provision-from-env  Install/upgrade unprivileged user, /opt/ainguard-agent/venv,
+                        systemd service, and sync AINGUARD_* credentials from local .env
+                        without interactive prompts.
+  --sync-env            Sync AINGUARD_* credentials from local .env to ${AGENT_ENV_FILE}
+                        (mode 0600, owner ${AGENT_USER}), restart ainguard-agent if present,
+                        and print the Main Panel connection summary without prompting.
+  --help                Show this help message.
 EOF
 }
 
 parse_args() {
   while (( $# > 0 )); do
     case "$1" in
+      --provision-from-env)
+        PROVISION_FROM_ENV=1
+        shift
+        ;;
       --sync-env)
         SYNC_ONLY=1
         shift
@@ -600,7 +608,9 @@ install_agent_virtualenv_and_unit() {
   if [[ ! -x "${AGENT_OPT_DIR}/venv/bin/python" || ! -x "${AGENT_OPT_DIR}/venv/bin/pip" ]]; then
     run_priv python3 -m venv --clear "${AGENT_OPT_DIR}/venv"
   fi
-  run_priv "${AGENT_OPT_DIR}/venv/bin/pip" install --quiet --upgrade pip "${PROJECT_DIR}/agent"
+  run_priv "${AGENT_OPT_DIR}/venv/bin/pip" install --quiet --upgrade pip
+  run_priv "${AGENT_OPT_DIR}/venv/bin/pip" install --quiet --upgrade --force-reinstall --no-deps "${PROJECT_DIR}/agent"
+  run_priv "${AGENT_OPT_DIR}/venv/bin/pip" install --quiet "${PROJECT_DIR}/agent"
   run_priv chown -R root:root "$AGENT_OPT_DIR"
   # Script runs under umask 077 for .env safety; ensure unprivileged 'ainguard-agent' can traverse & execute venv
   run_priv chmod -R u+rwX,go+rX,go-w "$AGENT_OPT_DIR"
@@ -751,6 +761,10 @@ main() {
 
   if (( SYNC_ONLY == 1 )); then
     load_configuration_from_local_env
+  elif (( PROVISION_FROM_ENV == 1 )); then
+    load_configuration_from_local_env
+    ensure_unprivileged_user
+    install_agent_virtualenv_and_unit
   else
     attach_interactive_input
     prompt_node_configuration

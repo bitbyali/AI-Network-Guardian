@@ -47,12 +47,6 @@ def _valid_metric_dict() -> dict:
         "net_tx_bps": 11_800_000.0,
         "net_rx_pps": 14_200.0,
         "net_tx_pps": 13_900.0,
-        "net_err_rate": 0.0,
-        "net_drop_rate": 0.1,
-        "tcp_latency_ms": 18.4,
-        "tcp_jitter_ms": 2.1,
-        "packet_loss_pct": 0.0,
-        "dns_resolve_ms": 9.6,
         "service_states": {
             "xray": "active",
             "nginx": "active",
@@ -155,7 +149,7 @@ async def test_hmac_ingest_replay_skew_zerolog_and_hypertable_query(
     )
     assert bu_resp.status_code == 422
 
-    # 8. Query historical metrics via TimescaleDB time_bucket()
+    # 8. Query historical metrics via TimescaleDB time_bucket() & verify reporting maxima
     series_resp = await client.get(
         f"/api/v1/servers/{server_id}/metrics?bucket=1m&lookback_minutes=15"
     )
@@ -164,3 +158,8 @@ async def test_hmac_ingest_replay_skew_zerolog_and_hypertable_query(
     assert series["server_id"] == server_id
     assert len(series["points"]) >= 1
     assert series["points"][0]["cpu_pct_avg"] == 24.5
+
+    maxima_resp = await client.get(f"/api/v1/reports/resource-maxima?server_id={server_id}")
+    assert maxima_resp.status_code == 200
+    resources_recorded = {r["resource"] for r in maxima_resp.json()}
+    assert resources_recorded == {"cpu_pct", "ram_pct", "disk_pct", "net_throughput_bps"}

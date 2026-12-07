@@ -2,7 +2,6 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.models.anomaly_alert import Alert, Anomaly
 from app.models.server import Server
 
 _IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -79,12 +78,10 @@ def build_anonymized_telemetry_bundle(
     *,
     server: Server,
     latest_metrics: Mapping[str, Any] | None,
-    anomalies: Sequence[Anomaly],
-    open_alerts: Sequence[Alert],
     extra_untrusted_context: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """
-    Construct a strictly allowlisted, anonymized JSON bundle for external LLM consumption.
+    Construct a strictly allowlisted, anonymized JSON bundle for external consumption.
     Replaces real server identifiers (`endpoint_host`, `slug`, `display_name`) with `opaque_alias`
     (`node-xx-NN`) and runs a secondary recursive IP/FQDN/email regex scrubber.
     """
@@ -99,33 +96,6 @@ def build_anonymized_telemetry_bundle(
             "status": server.status,
         },
         "latest_metrics": dict(latest_metrics) if latest_metrics else None,
-        "recent_anomalies": [
-            {
-                "detected_at": a.detected_at.isoformat(),
-                "detector_type": a.detector_type,
-                "severity": a.severity,
-                "anomaly_score": round(float(a.anomaly_score), 4),
-                "reason_codes": list(a.reason_codes),
-                "top_features": {
-                    feat: vals
-                    for feat, vals in sorted(
-                        a.feature_attributions.items(),
-                        key=lambda kv: float(kv[1].get("weight", 0.0)),
-                        reverse=True,
-                    )[:5]
-                },
-            }
-            for a in anomalies[:5]
-        ],
-        "active_alerts": [
-            {
-                "severity": al.severity,
-                "status": al.status,
-                "reason_codes": list(al.reason_codes),
-                "occurrence_count": al.occurrence_count,
-            }
-            for al in open_alerts[:5]
-        ],
     }
 
     if extra_untrusted_context:

@@ -121,8 +121,8 @@ async def test_e2e_backdated_sample_and_synthetic_fault_stream() -> None:
             assert series_resp.status_code == 200
             points = series_resp.json()["points"]
             assert len(points) >= 2
-            max_syn_across_buckets = max(p["sock_syn_recv_max"] for p in points)
-            assert max_syn_across_buckets >= 650
+            max_cpu_across_buckets = max(p["cpu_pct_avg"] for p in points)
+            assert max_cpu_across_buckets >= 50.0
     finally:
         await close_redis_client()
         await engine.dispose()

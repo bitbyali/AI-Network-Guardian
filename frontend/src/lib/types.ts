@@ -71,6 +71,7 @@ export interface LiveTelemetryEvent {
   ts: string;
   cpu_pct: number;
   ram_pct: number;
+  disk_pct?: number;
   net_rx_bps: number;
   net_tx_bps: number;
 }

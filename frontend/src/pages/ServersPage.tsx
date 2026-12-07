@@ -15,41 +15,52 @@ import {
 } from "../hooks/useServers";
 import { useLiveTelemetry } from "../hooks/useLiveTelemetry";
 import { formatBandwidthBps } from "../i18n/formatters";
-import type { ServerRecord, ServerProvisionedResponse } from "../lib/types";
+import type {
+  LiveTelemetryEvent,
+  ServerProvisionedResponse,
+  ServerRecord,
+} from "../lib/types";
 import { ApiError } from "../lib/api";
 
-function sumThroughput(points: Array<{ net_rx_bps_avg: number; net_tx_bps_avg: number }>): number {
-  return points.reduce((acc, p) => acc + p.net_rx_bps_avg + p.net_tx_bps_avg, 0);
+function avgThroughput(points: Array<{ net_rx_bps_avg: number; net_tx_bps_avg: number }>): number {
+  if (points.length === 0) {
+    return 0;
+  }
+  const total = points.reduce((acc, p) => acc + p.net_rx_bps_avg + p.net_tx_bps_avg, 0);
+  return total / points.length;
 }
 
 interface ServerMetricCardProps {
   server: ServerRecord;
-  latest: {
-    cpu_pct: number;
-    ram_pct: number;
-    disk_pct: number;
-    net_rx_bps: number;
-    net_tx_bps: number;
-  } | null;
-  hourlyThroughput: number;
-  dailyThroughput: number;
+  liveEvent: LiveTelemetryEvent | null;
   isAdmin: boolean;
-  onRotate?: (serverId: string) => void;
+  onRotate?: (serverId: string) => Promise<void> | void;
 }
 
 export function ServerMetricCard({
   server,
-  latest,
-  hourlyThroughput,
-  dailyThroughput,
+  liveEvent,
   isAdmin,
   onRotate,
 }: ServerMetricCardProps) {
   const { t } = useTranslation();
-  const cpu = latest?.cpu_pct ?? 0;
-  const ram = latest?.ram_pct ?? 0;
-  const disk = latest?.disk_pct ?? 0;
-  const liveBps = latest ? latest.net_rx_bps + latest.net_tx_bps : 0;
+  const hourly = useServerMetrics(server.id, "5m", 60);
+  const daily = useServerMetrics(server.id, "1h", 1440);
+
+  const hourlyPoints = hourly.data?.points ?? [];
+  const dailyPoints = daily.data?.points ?? [];
+  const lastBucket = hourlyPoints.length > 0 ? hourlyPoints[hourlyPoints.length - 1] : undefined;
+
+  const cpu = liveEvent?.cpu_pct ?? lastBucket?.cpu_pct_avg ?? 0;
+  const ram = liveEvent?.ram_pct ?? lastBucket?.ram_pct_avg ?? 0;
+  const disk = liveEvent?.disk_pct ?? lastBucket?.disk_pct_avg ?? 0;
+  const liveBps = liveEvent
+    ? liveEvent.net_rx_bps + liveEvent.net_tx_bps
+    : lastBucket
+      ? lastBucket.net_rx_bps_avg + lastBucket.net_tx_bps_avg
+      : 0;
+  const hourlyThroughput = avgThroughput(hourlyPoints);
+  const dailyThroughput = avgThroughput(dailyPoints);
 
   return (
     <LuxuryCard className="flex flex-col gap-3">
@@ -95,7 +106,7 @@ export function ServerMetricCard({
         </div>
         <div className="rounded-xl border border-white/[0.05] bg-obsidian-950 p-2">
           <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
-            <span>Disk</span>
+            <span>{t("details.disk")}</span>
             <span dir="ltr" className="font-mono">{disk.toFixed(1)}%</span>
           </div>
           <div className="w-full bg-white/[0.03] rounded-full h-1.5 overflow-hidden">
@@ -109,19 +120,19 @@ export function ServerMetricCard({
 
       <div className="border-t border-white/[0.05] pt-3 space-y-1">
         <div className="flex items-center justify-between text-[10px] text-slate-400">
-          <span>Live throughput</span>
+          <span>{t("servers.liveThroughput")}</span>
           <span dir="ltr" className="font-mono">
             {formatBandwidthBps(liveBps)}
           </span>
         </div>
         <div className="flex items-center justify-between text-[10px] text-slate-400">
-          <span>Hourly throughput</span>
+          <span>{t("servers.hourlyThroughput")}</span>
           <span dir="ltr" className="font-mono">
             {formatBandwidthBps(hourlyThroughput)}
           </span>
         </div>
         <div className="flex items-center justify-between text-[10px] text-slate-400">
-          <span>Daily throughput</span>
+          <span>{t("servers.dailyThroughput")}</span>
           <span dir="ltr" className="font-mono">
             {formatBandwidthBps(dailyThroughput)}
           </span>
@@ -203,35 +214,6 @@ export function ServersPage() {
     setProvisioned(rotated);
   };
 
-  // Build per-server metric cards with hourly & daily throughput aggregation
-  const serverCards = servers.map((srv) => {
-    const latest = latestByServer[srv.id];
-    const latestMetric = latest
-      ? {
-          cpu_pct: latest.cpu_pct,
-          ram_pct: latest.ram_pct,
-          disk_pct: 0, // not in live telemetry; kept 0 until disk is streamed live
-          net_rx_bps: latest.net_rx_bps,
-          net_tx_bps: latest.net_tx_bps,
-        }
-      : null;
-
-    const hourly = useServerMetrics(srv.id, "1h", 60);
-    const daily = useServerMetrics(srv.id, "1h", 1440);
-
-    return (
-      <ServerMetricCard
-        key={srv.id}
-        server={srv}
-        latest={latestMetric}
-        hourlyThroughput={sumThroughput(hourly.data?.points ?? [])}
-        dailyThroughput={sumThroughput(daily.data?.points ?? [])}
-        isAdmin={isAdmin}
-        onRotate={handleRotate}
-      />
-    );
-  });
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -258,7 +240,15 @@ export function ServersPage() {
         </LuxuryCard>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {serverCards}
+          {servers.map((srv) => (
+            <ServerMetricCard
+              key={srv.id}
+              server={srv}
+              liveEvent={latestByServer[srv.id] ?? null}
+              isAdmin={isAdmin}
+              onRotate={handleRotate}
+            />
+          ))}
         </div>
       )}
 

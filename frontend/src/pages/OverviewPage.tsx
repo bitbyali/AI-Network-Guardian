@@ -79,7 +79,7 @@ export function OverviewPage() {
 
         <LuxuryCard>
           <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-medium">Avg CPU / RAM</span>
+            <span className="text-xs font-medium">{t("overview.avgCpuRam")}</span>
             <Activity className="h-4 w-4 text-cyber-emerald" />
           </div>
           <p dir="ltr" className="mt-3 text-start font-mono text-2xl font-bold tabular-nums text-emerald-300">

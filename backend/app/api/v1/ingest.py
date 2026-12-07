@@ -86,9 +86,8 @@ async def ingest_metrics(
 
     server.last_seen_at = datetime.now(timezone.utc)
     server.status = "online"
-    await db.commit()
 
-    # Track outage window transitions & resource maxima
+    # Track outage window transitions & resource maxima atomically
     await _update_outage_window(db, server, previous_status, "online")
     await _update_resource_maxima(
         db,
@@ -109,6 +108,7 @@ async def ingest_metrics(
             "ts": ts_utc.isoformat(),
             "cpu_pct": payload.cpu_pct,
             "ram_pct": payload.ram_pct,
+            "disk_pct": payload.disk_pct,
             "net_rx_bps": payload.net_rx_bps,
             "net_tx_bps": payload.net_tx_bps,
         }

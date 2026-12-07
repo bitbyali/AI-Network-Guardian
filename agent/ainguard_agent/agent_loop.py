@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 
 from ainguard_agent.buffer import RingBuffer
 from ainguard_agent.collectors.network import NetworkRateCollector
-from ainguard_agent.collectors.probes import measure_dns_latency_ms, measure_tcp_quality
 from ainguard_agent.collectors.services import collect_service_states
 from ainguard_agent.collectors.system import collect_system_metrics
 from ainguard_agent.config import AgentConfig
@@ -41,22 +40,9 @@ class MonitoringAgent:
 
     async def collect_once(self) -> MetricSample:
         ts = datetime.now(timezone.utc)
-        sys_snap = await asyncio.to_thread(
-            collect_system_metrics, self._config.disk_mount_path
-        )
-        net_snap = await asyncio.to_thread(self._net_rates.sample)
-
-        probe_snap, dns_ms, svc_states = await asyncio.gather(
-            measure_tcp_quality(
-                self._config.probe_tcp_host,
-                self._config.probe_tcp_port,
-                count=self._config.probe_tcp_count,
-                timeout_sec=self._config.probe_timeout_sec,
-            ),
-            measure_dns_latency_ms(
-                self._config.probe_dns_qname,
-                timeout_sec=self._config.probe_timeout_sec,
-            ),
+        sys_snap, net_snap, svc_states = await asyncio.gather(
+            asyncio.to_thread(collect_system_metrics, self._config.disk_mount_path),
+            asyncio.to_thread(self._net_rates.sample),
             collect_service_states(
                 self._config.allowed_services,
                 timeout_sec=self._config.probe_timeout_sec,
@@ -75,12 +61,6 @@ class MonitoringAgent:
             net_tx_bps=net_snap.net_tx_bps,
             net_rx_pps=net_snap.net_rx_pps,
             net_tx_pps=net_snap.net_tx_pps,
-            net_err_rate=net_snap.net_err_rate,
-            net_drop_rate=net_snap.net_drop_rate,
-            tcp_latency_ms=probe_snap.tcp_latency_ms,
-            tcp_jitter_ms=probe_snap.tcp_jitter_ms,
-            packet_loss_pct=probe_snap.packet_loss_pct,
-            dns_resolve_ms=dns_ms,
             service_states=svc_states,
         )
 

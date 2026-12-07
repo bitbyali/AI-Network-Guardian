@@ -122,12 +122,6 @@ class SyntheticTelemetryGenerator:
             net_tx_bps=round(tx_bps, 2),
             net_rx_pps=rx_pps,
             net_tx_pps=tx_pps,
-            net_err_rate=err_rate,
-            net_drop_rate=drop_rate,
-            tcp_latency_ms=latency_ms,
-            tcp_jitter_ms=jitter_ms,
-            packet_loss_pct=loss_pct,
-            dns_resolve_ms=dns_ms,
             service_states={"xray": "active", "nginx": "active"},
         )
 

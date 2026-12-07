@@ -1,15 +1,23 @@
+import asyncio
+import contextlib
 import hmac
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
 
+from app.api.v1.reporting import _update_outage_window
 from app.api.v1.router import api_v1_router
 from app.core.config import get_settings
-from app.db.session import close_redis_client, engine
+from app.db.session import AsyncSessionLocal, close_redis_client, engine
+from app.models.server import Server
 
+logger = logging.getLogger("ainguard.watchdog")
 settings = get_settings()
 
 STATE_MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -19,11 +27,49 @@ CSRF_EXEMPT_PATHS = {
 }
 
 
+async def _stale_server_watchdog() -> None:
+    """Periodically transition silent online nodes to offline and open outage windows."""
+    while True:
+        await asyncio.sleep(15)
+        try:
+            now = datetime.now(timezone.utc)
+            async with AsyncSessionLocal() as db:
+                rows = (
+                    await db.execute(
+                        select(Server).where(
+                            Server.status == "online",
+                            Server.last_seen_at.is_not(None),
+                        )
+                    )
+                ).scalars().all()
+
+                changed = False
+                for srv in rows:
+                    grace_sec = max(60, int(srv.collection_interval_sec) * 3)
+                    if srv.last_seen_at and (now - srv.last_seen_at) > timedelta(seconds=grace_sec):
+                        prev = srv.status
+                        srv.status = "offline"
+                        await _update_outage_window(db, srv, prev, "offline")
+                        changed = True
+                if changed:
+                    await db.commit()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("Watchdog cycle error: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    yield
-    await close_redis_client()
-    await engine.dispose()
+    watchdog_task = asyncio.create_task(_stale_server_watchdog())
+    try:
+        yield
+    finally:
+        watchdog_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await watchdog_task
+        await close_redis_client()
+        await engine.dispose()
 
 
 def create_app() -> FastAPI:

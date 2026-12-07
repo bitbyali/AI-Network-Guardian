@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  Check,
   Clock,
   Copy,
   Database,
@@ -15,7 +16,7 @@ import {
   useOutages,
   useResourceMaxima,
 } from "../hooks/useServers";
-import { formatTimestamp } from "../i18n/formatters";
+import { formatBandwidthBps, formatTimestamp } from "../i18n/formatters";
 import type {
   FleetHealthReport,
   ServerOutageWindow,
@@ -45,6 +46,7 @@ export function ReportsPage() {
   const typedResourceMaxima: ServerResourceMax[] = resourceMaxima;
 
   const [jsonExpanded, setJsonExpanded] = useState(false);
+  const [copiedJson, setCopiedJson] = useState(false);
 
   const totalServers = typedReport?.total_servers ?? 0;
   const onlineServers = typedReport?.online_servers ?? 0;
@@ -57,7 +59,7 @@ export function ReportsPage() {
   const jsonPayload = {
     generated_at: typedReport?.generated_at ?? new Date().toISOString(),
     summary: locale === "fa"
-      ? `گزارش团ی سرورها: ${onlineServers} آنلاین، ${degradedServers} دگرهی، ${offlineServers} آفلاین. ${ongoingOutages} قطعی فعال، کل downtime ${formatDuration(totalDowntime)}.`
+      ? `گزارش سلامت ناوگان سرورها: ${onlineServers} آنلاین، ${degradedServers} دارای اختلال، ${offlineServers} آفلاین. ${ongoingOutages} قطعی فعال، مجموع قطعی ${formatDuration(totalDowntime)}.`
       : `Fleet health report: ${onlineServers} online, ${degradedServers} degraded, ${offlineServers} offline. ${ongoingOutages} ongoing outages, total downtime ${formatDuration(totalDowntime)}.`,
     totals: {
       servers: totalServers,
@@ -103,11 +105,18 @@ export function ReportsPage() {
 
         <button
           type="button"
-          onClick={() => setJsonExpanded((p) => !p)}
+          onClick={() => {
+            setJsonExpanded(true);
+            if (navigator.clipboard) {
+              void navigator.clipboard.writeText(JSON.stringify(jsonPayload, null, 2));
+              setCopiedJson(true);
+              setTimeout(() => setCopiedJson(false), 2000);
+            }
+          }}
           className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-obsidian-850 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-gold-400/40 hover:text-gold-400"
         >
-          <Copy className="h-3.5 w-3.5" />
-          {t("reports.exportJson")}
+          {copiedJson ? <Check className="h-3.5 w-3.5 text-cyber-emerald" /> : <Copy className="h-3.5 w-3.5" />}
+          {copiedJson ? t("servers.copied") : t("reports.exportJson")}
         </button>
       </div>
 
@@ -309,8 +318,8 @@ export function ReportsPage() {
                         },
                         {
                           label: t("reports.resourceNet"),
-                          value: net?.max_value.toFixed(2) ?? "—",
-                          unit: " B/s",
+                          value: net ? formatBandwidthBps(net.max_value) : "—",
+                          unit: "",
                           crossed: !!net?.threshold_crossed_at,
                           crossedAt: net?.threshold_crossed_at ?? null,
                         },

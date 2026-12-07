@@ -47,7 +47,9 @@ async def list_outages(
 @router.get("/resource-maxima", response_model=list[ServerResourceMaxResponse])
 async def list_resource_maxima(
     server_id: uuid.UUID | None = Query(default=None),
-    resource: Literal["cpu_pct", "ram_pct", "disk_pct"] | None = Query(default=None),
+    resource: Literal["cpu_pct", "ram_pct", "disk_pct", "net_throughput_bps"] | None = Query(
+        default=None
+    ),
     _current_user: User = Depends(require_roles("admin", "operator", "viewer")),
     db: AsyncSession = Depends(get_db),
 ) -> list[ServerResourceMaxResponse]:
@@ -213,23 +215,43 @@ async def _update_resource_maxima(
     net_rx_bps: float,
     net_tx_bps: float,
 ) -> None:
-    """بررسی و به‌روزرسانی حداکثر مقدار منابع watched شده.
+    """بررسی و به‌روزرسانی حداکثر مقدار منابع پایش‌شده.
 
     منابع:
       cpu_pct, ram_pct, disk_pct: آستانه ۹۰٪ (قابل تنظیم از طریق تنظیمات)
-      net_throughput_bps: spike ۱.۵× نسبت به میانگین rouleling ۶۰دقیقه گذشته
+      net_throughput_bps: جهش ۱.۵ برابری نسبت به میانگین ۶۰ دقیقه گذشته
     """
     settings = get_settings()
+    now = datetime.now(timezone.utc)
     net_throughput = net_rx_bps + net_tx_bps
 
-    resources = {
+    # Compute rolling 60-minute baseline throughput when sufficient samples exist
+    since_60m = now - timedelta(minutes=60)
+    avg_row = (
+        await db.execute(
+            text(
+                """
+                SELECT COUNT(*) AS cnt, AVG(net_rx_bps + net_tx_bps) AS avg_bps
+                FROM server_metrics
+                WHERE server_id = :sid AND ts >= :since_ts
+                """
+            ),
+            {"sid": server.id, "since_ts": since_60m},
+        )
+    ).mappings().first()
+
+    net_spike_threshold: float | None = None
+    if avg_row and int(avg_row["cnt"] or 0) >= 6 and float(avg_row["avg_bps"] or 0.0) > 0.0:
+        net_spike_threshold = float(avg_row["avg_bps"]) * settings.RESOURCE_NET_SPIKE_MULTIPLIER
+
+    resources: dict[str, tuple[float, float | None]] = {
         "cpu_pct": (cpu_pct, settings.RESOURCE_CPU_THRESHOLD_PCT),
         "ram_pct": (ram_pct, settings.RESOURCE_RAM_THRESHOLD_PCT),
         "disk_pct": (disk_pct, settings.RESOURCE_DISK_THRESHOLD_PCT),
-        "net_throughput_bps": (net_throughput, None),
+        "net_throughput_bps": (net_throughput, net_spike_threshold),
     }
 
-    for resource, (value, threshold_pct) in resources.items():
+    for resource, (value, threshold_val) in resources.items():
         res = await db.execute(
             select(ServerResourceMax).where(
                 ServerResourceMax.server_id == server.id,
@@ -237,24 +259,22 @@ async def _update_resource_maxima(
             )
         )
         existing = res.scalar_one_or_none()
-        now = datetime.now(timezone.utc)
+        crossed_now = threshold_val is not None and value >= threshold_val
         if existing is None:
             db.add(
                 ServerResourceMax(
                     server_id=server.id,
                     resource=resource,
                     max_value=value,
-                    threshold_crossed_at=now if threshold_pct is not None and value >= threshold_pct else None,
+                    threshold_crossed_at=now if crossed_now else None,
+                    recorded_at=now,
                     server_alias=server.opaque_alias,
                 )
             )
-        elif value > existing.max_value:
-            existing.max_value = value
-            existing.recorded_at = now
-            existing.server_alias = server.opaque_alias
-            if (
-                threshold_pct is not None
-                and value >= threshold_pct
-                and existing.threshold_crossed_at is None
-            ):
+        else:
+            if value > existing.max_value:
+                existing.max_value = value
+                existing.recorded_at = now
+                existing.server_alias = server.opaque_alias
+            if crossed_now and existing.threshold_crossed_at is None:
                 existing.threshold_crossed_at = now

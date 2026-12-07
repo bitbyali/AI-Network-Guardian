@@ -41,13 +41,6 @@ class MetricSample(BaseModel):
     net_tx_bps: float = Field(..., ge=0.0, le=1e14)
     net_rx_pps: float = Field(..., ge=0.0, le=1e11)
     net_tx_pps: float = Field(..., ge=0.0, le=1e11)
-    net_err_rate: float = Field(default=0.0, ge=0.0, le=1e9)
-    net_drop_rate: float = Field(default=0.0, ge=0.0, le=1e9)
-
-    tcp_latency_ms: float | None = Field(default=None, ge=0.0, le=60_000.0)
-    tcp_jitter_ms: float | None = Field(default=None, ge=0.0, le=60_000.0)
-    packet_loss_pct: float | None = Field(default=None, ge=0.0, le=100.0)
-    dns_resolve_ms: float | None = Field(default=None, ge=0.0, le=60_000.0)
 
     service_states: dict[str, ServiceStateLiteral] = Field(default_factory=dict)
 

@@ -32,21 +32,3 @@ async def enforce_login_rate_limit(
             detail="Too many login attempts. Please wait before retrying.",
         )
     return key
-
-
-async def enforce_assistant_rate_limit(
-    user_id_str: str,
-    redis: Redis,
-) -> None:
-    """Enforce per-user Redis rate limit on AI Assistant analysis requests."""
-    settings = get_settings()
-    key = f"ainguard:ratelimit:assistant:{user_id_str}"
-    current = await redis.incr(key)
-    if current == 1:
-        await redis.expire(key, settings.ASSISTANT_RATE_LIMIT_WINDOW_SECONDS)
-
-    if current > settings.ASSISTANT_RATE_LIMIT_REQUESTS:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="AI Assistant rate limit exceeded. Please wait before requesting another analysis.",
-        )

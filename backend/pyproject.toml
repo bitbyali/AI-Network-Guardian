@@ -20,15 +20,16 @@ dependencies = [
     "argon2-cffi>=23.1.0",
     "PyJWT>=2.9.0",
     "cryptography>=43.0.0",
+]
+
+[project.optional-dependencies]
+ml = [
     "numpy>=2.0.0",
     "scipy>=1.14.0",
     "pandas>=2.2.2",
     "scikit-learn>=1.5.2",
     "skops>=0.10.0",
-    "google-genai>=1.0.0",
 ]
-
-[project.optional-dependencies]
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",

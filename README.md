@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/bitbyali/ai-network-guardian" target="_blank" rel="noopener noreferrer">
+  <a href="https://github.com/bitbyali/AI-Network-Guardian" target="_blank" rel="noopener noreferrer">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="./docs/screenshots/logo-dark.svg">
       <img width="160" height="160" src="./docs/screenshots/logo-light.svg" alt="AI Network Guardian Logo">
@@ -10,7 +10,7 @@
 <h1 align="center">🛡️ AI Network Guardian</h1>
 
 <p align="center">
-    <strong>Zero-Log, AI-Powered Monitoring & Anomaly Detection for PasarGuard, VPN & Linux Infrastructure</strong>
+    <strong>Zero-Log Real-Time Telemetry, Outage Intelligence & Fleet Monitoring for PasarGuard, VPN & Linux Infrastructure</strong>
 </p>
 
 ---
@@ -29,26 +29,22 @@
     <a href="./docs/SECURITY.md" target="_blank">
         <img src="https://img.shields.io/badge/privacy-strict%20zero--log-10B981?style=flat-square&logo=shield&logoColor=white" alt="Strict Zero-Log" />
     </a>
-    <a href="https://github.com/bitbyali/ai-network-guardian/blob/main/LICENSE" target="_blank">
-        <img src="https://img.shields.io/github/license/bitbyali/ai-network-guardian?style=flat-square" alt="License" />
+    <a href="https://github.com/bitbyali/AI-Network-Guardian/blob/main/LICENSE" target="_blank">
+        <img src="https://img.shields.io/github/license/bitbyali/AI-Network-Guardian?style=flat-square" alt="License" />
     </a>
-    <a href="https://github.com/bitbyali/ai-network-guardian" target="_blank">
-        <img src="https://img.shields.io/github/stars/bitbyali/ai-network-guardian?style=social" alt="GitHub Stars" />
+    <a href="https://github.com/bitbyali/AI-Network-Guardian" target="_blank">
+        <img src="https://img.shields.io/github/stars/bitbyali/AI-Network-Guardian?style=social" alt="GitHub Stars" />
     </a>
 </p>
 
 <p align="center">
-  <a href="./README.md">
-  🇺🇸 English
-  </a>
+  <a href="./README.md">🇺🇸 English</a>
    /
-  <a href="./README-fa.md">
-  🇮🇷 فارسی
-  </a>
+  <a href="./README-fa.md">🇮🇷 فارسی</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/bitbyali/ai-network-guardian" target="_blank" rel="noopener noreferrer">
+  <a href="https://github.com/bitbyali/AI-Network-Guardian" target="_blank" rel="noopener noreferrer">
     <img src="./docs/screenshots/dashboard-preview.svg" alt="AI Network Guardian Dashboard Preview" width="600" height="auto">
   </a>
 </p>
@@ -56,10 +52,7 @@
 ## 📋 Table of Contents
 
 - [📖 Overview](#-overview)
-- [🤔 Why AI Network Guardian?](#-why-ai-network-guardian)
-  - [✨ Features](#-features)
-  - [✅ Completed Milestones](#-completed-milestones)
-  - [🚧 Work in Progress / Placeholders](#-work-in-progress--placeholders)
+- [✨ Core Capabilities](#-core-capabilities)
 - [🧱 Tech Stack](#-tech-stack)
 - [📂 Project Structure](#-project-structure)
 - [🔌 API Routes](#-api-routes)
@@ -72,58 +65,27 @@
 
 # 📖 Overview
 
-> **What is AI Network Guardian?**
-
-AI Network Guardian is a production-grade, security-first observability and anomaly detection platform purpose-built for **PasarGuard**, **Xray**, **WireGuard**, **OpenVPN**, and general **Linux** infrastructure. Built with **FastAPI (Async Python)**, **TimescaleDB**, **Redis**, **Scikit-learn**, and **React 18**, it delivers real-time telemetry streaming, explainable machine learning anomaly detection, capacity saturation forecasting, and an anonymized bilingual AI Security Analyst — while strictly enforcing **Zero-Log VPN privacy**.
+**AI Network Guardian** is a security-first, real-time infrastructure monitoring and outage reporting platform purpose-built for **PasarGuard**, **Xray**, **WireGuard**, **OpenVPN**, and **Linux** servers. Built with **FastAPI (Async Python)**, **PostgreSQL 16 + TimescaleDB**, **Redis 7**, and **React 18**, it delivers live SSE telemetry streaming, multi-resolution time-series analytics, automated outage window tracking, peak resource fingerprinting, and Telegram-ready fleet health JSON exports — while strictly enforcing **Zero-Log VPN privacy**.
 
 ---
 
-## 🤔 Why AI Network Guardian?
+# ✨ Core Capabilities
 
-Standard server monitoring suites often over-collect sensitive connection metadata, run privileged packet-sniffing agents as `root`, or flood operators with opaque threshold alerts. AI Network Guardian monitors fleet health exclusively through unprivileged OS counters and synthetic probes, verifies every agent payload with anti-replay `HMAC-SHA256`, explains which exact features caused an anomaly, and renders seamlessly in both **English (`LTR`)** and **Persian (`RTL` + Solar Hijri Jalali)** from one unified Dark-Luxury dashboard.
+**🛡️ Strict Zero-Log & Least-Privilege Architecture**
+- **Zero-Log VPN Compliance:** Never collects, logs, or stores client source IP addresses, user DNS queries, socket tables, browsing metadata, credentials, or packet payloads (`extra="forbid"` schema enforcement + Nginx `access_log off`).
+- **Unprivileged Monitoring Agent (`NO root`, `NO Scapy`, `NO CAP_NET_RAW`):** Runs under a dedicated locked-down `ainguard-agent` systemd user (`NoNewPrivileges=true`, `ProtectSystem=strict`, empty `CapabilityBoundingSet=`), collecting compute (`CPU`, `Load`, `RAM`, `Disk`, `Uptime`), aggregate interface throughput (`RX/TX Bps & PPS`), and allowlisted `systemd` unit states.
+- **Anti-Poisoning HMAC-SHA256 Ingestion:** Per-node signing keys derived via `SHA-256` and encrypted at rest with `AES-256-GCM` (`AGENT_KEY_PEPPER`), verified on every request with `±60s` clock-skew bounds, Redis `SET NX` nonce replay protection, and a bounded `500`-sample offline ring buffer.
+- **Hardened Operator Sessions:** `Argon2id` password hashing with timing equalization, short-lived `HttpOnly` + `SameSite=Strict` JWT/refresh cookies, Double-Submit `X-CSRF-Token` protection, RBAC (`admin`, `operator`, `viewer`), and PostgreSQL trigger-enforced append-only `audit_logs`.
 
-### ✨ Features
+**📊 Real-Time Fleet Telemetry & Outage Reporting**
+- **Live SSE Streaming:** Instant metric updates streamed via Redis Pub/Sub and unbuffered Nginx Server-Sent Events (`/api/v1/stream/events`).
+- **TimescaleDB Hypertable Analytics:** Multi-resolution `time_bucket` aggregation (`10s`, `1m`, `5m`, `1h`), hourly and daily node throughput summaries, automated `7-day` columnar compression, and `10-day` raw metric retention.
+- **Automated Outage Windows & Resource Maxima:** Background heartbeat watchdog automatically records node downtime intervals (`server_outage_windows`) and tracks per-server peak utilization (`server_resource_max`) with `90%` compute/storage thresholds and `1.5x` rolling 60-minute network spike detection.
+- **Telegram-Ready Reporting API:** Structured JSON endpoints (`/api/v1/reports/telegram/*`) and one-click JSON export in the dashboard for external bot integration.
 
-**🛡️ Strict Zero-Log & Least-Privilege Security**
-
-- **Zero-Log VPN Compliance:** Never collects, logs, or stores client source IP addresses, user DNS queries, browsing metadata, credentials, or packet payloads — only aggregate socket state counts (`ESTABLISHED`, `SYN_RECV`, `TIME_WAIT`, `CLOSE_WAIT`)
-- **Unprivileged Agent (`NO root`, `NO Scapy`, `NO CAP_NET_RAW`):** Runs as a locked-down `ainguard-agent` systemd user (`NoNewPrivileges=true`, `ProtectSystem=strict`, empty `CapabilityBoundingSet=`)
-- **Anti-Poisoning HMAC Ingestion:** Per-node derived signing keys encrypted at rest with `AES-256-GCM`, validated via `HMAC-SHA256` (`±60s` clock skew + Redis `SET NX` nonce replay cache)
-- **Hardened Operator Sessions:** `Argon2id` password hashing, short-lived `HttpOnly` + `SameSite=Strict` JWT/refresh cookies, Double-Submit `X-CSRF-Token` guard, RBAC (`admin`, `operator`, `viewer`), and PostgreSQL trigger-enforced immutable `audit_logs`
-
-**🧠 Explainable ML & Capacity Forecasting**
-
-- **Two-Stage Anomaly Engine:** Deterministic **Cold-Start Rolling MAD** detector (with domain noise floors for flat-zero metrics) transitioning automatically to per-server **Isolation Forest** models
-- **Fail-Closed Model Registry:** Artifacts persisted via `skops.io` and verified in memory against `SHA-256` checksums and strict type allowlists before loading
-- **Per-Feature Attribution:** Normalized contribution weights and Z-scores mapped to localized reason codes (`CPU_SPIKE`, `SYN_RECV_SURGE`, `PACKET_LOSS_SPIKE`, `MEMORY_PRESSURE`, `LATENCY_DEGRADATION`)
-- **Saturation Forecasting:** `EWMA + OLS` linear trend projection estimating hours to 90% CPU, RAM, disk, and bandwidth thresholds
-
-**🤖 Anonymized Bilingual AI Security Analyst**
-
-- **Two-Layer OPSEC Anonymizer:** Replaces real server IPs, FQDNs, and hostnames with opaque aliases (e.g., `node-eu-01`) before any external `google-genai` API call
-- **Offline-Safe Deterministic Fallback:** Automatically serves structured English and Persian incident diagnostics even when `GEMINI_API_KEY` is unconfigured
-
-**🌐 Real-Time Bilingual Dashboard & Edge Architecture**
-
-- **Live SSE Streaming:** Redis Pub/Sub over unbuffered Nginx **Server-Sent Events** for instant fleet telemetry and deduplicated incident alerts
-- **Native Bilingual UX:** Full **English (`LTR`, Gregorian)** and **Persian (`RTL`, `Vazirmatn`, Solar Hijri Jalali)** localization with RTL-safe Recharts visualizations
-- **Isolated Container Topology:** Non-root containers across internal Docker networks (`timescaledb` and `redis` never exposed to `0.0.0.0`), fronted by hardened unprivileged Nginx (`access_log off`, CSP, HSTS)
-
-### ✅ Completed Milestones
-
-- **Milestones 0–2 (Core Foundation & Agent):** Security-by-Design schema, TimescaleDB hypertables + compression/retention policies, Argon2id/Cookie/CSRF RBAC auth, immutable audit logs, HMAC-SHA256 ingestion pipeline, and standalone unprivileged `ainguard-agent` with bounded offline retry buffer
-- **Milestone 3 (Bilingual Live Dashboard):** Dark-Luxury React 18 + TypeScript interface, EN/FA (`LTR`/`RTL`) switching, Solar Hijri date formatting, and live SSE telemetry feed
-- **Milestone 4 (Explainable ML & Alert Engine):** Cold-Start MAD + per-server Isolation Forest, `SHA-256` verified `skops` registry, per-feature attribution, and cooldown-aware alert deduplication *(Note: initial Precision/Recall/F1 evaluation in `ml/evaluation/benchmark.py` is validated on labeled synthetic fault datasets — live production traffic tuning is scheduled on the roadmap)*
-- **Milestones 5–6 (Forecasting, AI Analyst & Edge Hardening):** EWMA capacity forecasting, anonymized Gemini/deterministic AI analyst, formula-safe CSV/JSON audit exports, hardened unprivileged Nginx (`dev` & `prod` TLS 1.3 configs), and full-stack Docker Compose isolation
-
-### 🚧 Work in Progress / Placeholders
-
-- **Phase 2 module** (`frontend/src/pages/Phase2ModulePlaceholder.tsx`) — placeholder page; feature set not yet implemented
-- **ML Worker service** — ML scoring pipeline (`backend/app/worker/`) exists locally but is **not yet wired into `docker-compose.yml`**; run `ml/evaluation/benchmark.py` locally for synthetic validation
-- **ACME / automated TLS certificate provisioning** — manual certificate staging only (`deploy/nginx/nginx.prod.conf`)
-- **Auto-enrollment & OTA agent updates** — planned, not implemented
-- **External notification channels** (Telegram Bot, signed Webhooks) — planned, not implemented
-- **TimescaleDB backup/restore tooling** — planned, not implemented
+**🌐 Native Bilingual UX & One-Click Deployment**
+- **Bilingual Dark-Luxury UI:** Seamless **English (`LTR`, Gregorian)** and **Persian (`RTL`, `Vazirmatn`, Solar Hijri Jalali)** interface with RTL-safe Recharts visualizations and responsive desktop/mobile navigation.
+- **Interactive Manager (`scripts/install.sh`):** Menu-driven installer handling Docker setup, Domain + Let's Encrypt TLS 1.3 (Certbot) or IP HTTP mode, non-destructive panel updates, and automatic local/remote monitoring agent provisioning.
 
 ---
 
@@ -131,14 +93,12 @@ Standard server monitoring suites often over-collect sensitive connection metada
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | React 18+, TypeScript, Vite, Tailwind CSS, `i18next` + `react-i18next`, Recharts, Framer Motion, TanStack Query |
-| Backend | Python 3.11+, FastAPI (async), Pydantic v2, SQLAlchemy 2.0 (async with `asyncpg`), Alembic (migrations) |
-| Database | PostgreSQL 16 + TimescaleDB extension (hypertables, compression, retention policies) |
-| Queue / Cache / Realtime | Redis 7 (rate limiting, nonce replay cache, async worker queueing, Pub/Sub for SSE) |
-| Machine Learning | Scikit-learn (Isolation Forest), Pandas, NumPy, SciPy, `skops` / checksum-verified `joblib` |
-| AI Analysis Assistant | Provider-agnostic LLM adapter supporting **Google Gemini API** (`google-genai`) with deterministic rule-based bilingual fallback |
-| Monitoring Agent | Lightweight standalone Python package (`psutil`, `httpx`, `dnspython`) |
-| Infrastructure | Docker, Docker Compose, Nginx (TLS termination, security headers, reverse proxy, SSE support) |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, `i18next` + `react-i18next`, Recharts, Framer Motion, TanStack Query |
+| Backend | Python 3.11+, FastAPI (async), Pydantic v2, SQLAlchemy 2.0 (`asyncpg`), Alembic |
+| Database | PostgreSQL 16 + TimescaleDB (hypertables, `time_bucket`, 7d compression, 10d retention) |
+| Cache / Realtime | Redis 7 (login rate limiting, HMAC nonce replay cache, SSE Pub/Sub) |
+| Monitoring Agent | Standalone Python package (`psutil`, `httpx`, `pydantic`) + hardened `systemd` unit |
+| Edge / Infra | Docker, Docker Compose, unprivileged Nginx (`UID 101`, TLS 1.3, HSTS, CSP, unbuffered SSE) |
 
 ---
 
@@ -146,230 +106,143 @@ Standard server monitoring suites often over-collect sensitive connection metada
 
 ```text
 ai-network-guardian/
-├── GEMINI.md                   # Engineering constitution / security invariants
-├── README.md                   # This file (English)
-├── README-fa.md                # Persian documentation
-├── .env.example                # Environment configuration template (copy to .env)
-├── .gitignore                  # Git ignore rules
-├── docker-compose.yml          # Stack: Nginx, Backend, Frontend, TimescaleDB, Redis
-├── docker-compose.dev.yml      # Local development override
-├── docker-compose.prod.yml     # Production TLS override
+├── GEMINI.md                   # Engineering constitution & security invariants
+├── README.md                   # English documentation
+├── README-fa.md                # Persian documentation (مستندات فارسی)
+├── .env.example                # Environment configuration template
+├── docker-compose.yml          # Isolated stack: Nginx, Backend, Migrate, Frontend, TimescaleDB, Redis
+├── docker-compose.dev.yml      # Local host development override (loopback DB/Redis)
+├── docker-compose.prod.yml     # Production HTTPS (TLS 1.3, ports 80/443) override
 ├── backend/
 │   ├── app/
 │   │   ├── api/v1/             # health, auth, servers, ingest, metrics, reporting, sse
-│   │   ├── core/               # config, security (Argon2, JWT, HMAC), rate-limit, audit, anonymizer
-│   │   ├── db/                 # Async engine, TimescaleDB setup, Alembic migrations
-│   │   ├── models/             # SQLAlchemy ORM models (metric, reporting)
-│   │   ├── schemas/            # Pydantic v2 schemas (metric, reporting)
-│   │   ├── services/           # Business logic services
-│   │   ├── worker/             # Async ML scoring worker (exists locally; not in docker-compose yet)
-│   │   ├── cli.py              # Seed admin + migrations
-│   │   ├── main.py             # FastAPI app factory (CSRF, security headers)
-│   │   └── Dockerfile
+│   │   ├── core/               # config, security (Argon2id, JWT, AES-GCM), hmac_auth, rate_limit, audit, anonymizer
+│   │   ├── db/                 # Async SQLAlchemy engine, Redis session, Alembic migrations (0001..0008)
+│   │   ├── models/             # ORM models: user, server, metric, reporting, audit_log
+│   │   ├── schemas/            # Pydantic v2 schemas: auth, server, metric, reporting
+│   │   ├── cli.py              # Idempotent admin seeding & credential sync
+│   │   └── main.py             # FastAPI app factory, CSRF middleware & stale-node outage watchdog
+│   ├── Dockerfile
 │   ├── pyproject.toml
-│   └── tests/
-├── ml/
-│   ├── pipelines/              # features, cold_start (MAD), isolation_forest, registry
-│   ├── explainability/         # per-feature attribution + reason codes
-│   ├── evaluation/             # benchmark.py (synthetic fault detection)
-│   ├── artifacts/              # Versioned model artifacts + SHA-256 manifests (gitignored)
-│   └── datasets/               # Synthetic / real dataset directories
+│   └── tests/                  # Auth/RBAC/CSRF & HMAC ingestion/reporting test suites
 ├── agent/
-│   ├── ainguard_agent/         # collectors, transport (HMAC), signer, buffer, agent_loop, simulator
-│   ├── systemd/                # Hardened ainguard-agent.service template
-│   ├── tests/
-│   └── pyproject.toml
+│   ├── ainguard_agent/         # System/network/service collectors, HMAC signer, ring buffer, transport, simulator
+│   ├── systemd/                # Hardened unprivileged ainguard-agent.service unit
+│   ├── pyproject.toml
+│   └── tests/                  # Zero-Log collector, signer/buffer & E2E ingestion tests
 ├── frontend/
 │   ├── src/
-│   │   ├── i18n/               # en.json, fa.json, config, Jalali/Gregorian formatters
-│   │   ├── components/         # Reusable Dark Luxury UI primitives + RTL-safe chart wrappers
-│   │   ├── pages/              # Login, Overview, Servers, ServerDetails, Reports, Settings, Phase2 placeholder
-│   │   ├── hooks/              # SSE stream hook, auth hook, API queries
-│   │   └── lib/                # API client, direction/font manager
+│   │   ├── components/         # AppShell, MobileDrawer, TopBar, LuxuryCard, SecretVaultModal, RTL-safe charts
+│   │   ├── hooks/              # Cookie auth hook, live SSE telemetry hook, TanStack server/report queries
+│   │   ├── i18n/               # en.json, fa.json, Jalali/Gregorian date & bandwidth formatters
+│   │   ├── lib/                # Cookie+CSRF API client, RTL/LTR direction manager, TypeScript types
+│   │   └── pages/              # LoginPage, OverviewPage, ServersPage, ServerDetailsPage, ReportsPage, SettingsPage
 │   ├── Dockerfile
 │   └── package.json
+├── ml/                         # Standalone offline synthetic anomaly evaluation pipelines & benchmarks
 ├── deploy/
-│   └── nginx/                  # Hardened reverse proxy config (dev + prod TLS 1.3)
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── SECURITY.md
-│   ├── ML_PIPELINE.md
-│   └── AGENT_DEPLOYMENT.md
+│   └── nginx/                  # Hardened non-root Nginx configs (nginx.dev.conf, nginx.prod.conf, frontend-spa.conf)
+├── docs/                       # ARCHITECTURE.md, SECURITY.md, AGENT_DEPLOYMENT.md, ML_PIPELINE.md
 └── scripts/
-    ├── install-panel.sh        # One-click panel installer (interactive)
-    └── install-node.sh         # One-click agent node installer (interactive)
+    ├── install.sh              # Interactive all-in-one manager (Panel, Update, SSL/Certbot, Node Agent)
+    ├── install-panel.sh        # Standalone panel installer
+    └── install-node.sh         # Standalone Linux/VPN node agent installer
 ```
 
 ---
 
 # 🔌 API Routes
 
-All routes are prefixed with `/api/v1`:
+All endpoints are served under `/api/v1`:
 
-| Route | Description | Auth |
-|-------|-------------|------|
-| `GET /health` | Health check | Public |
-| `POST /auth/login` | Operator login (cookie-based) | Public |
-| `POST /auth/refresh` | Refresh access token | Cookie |
-| `GET /servers` | List monitored servers | RBAC |
-| `POST /ingest/metrics` | Agent telemetry ingestion (HMAC signed) | Agent HMAC |
-| `GET /metrics` | Historical metric queries | RBAC |
-| `GET /reporting` | CSV/JSON audit exports | RBAC |
-| `GET /sse` | Server-Sent Events stream | Cookie |
-
-> **CSRF Note:** State-changing requests carrying session cookies require a valid `X-CSRF-Token` double-submit header. The agent ingest endpoint (`/api/v1/ingest/metrics`) is CSRF-exempt and strictly HMAC-authenticated instead.
+| Method & Route | Description | Authentication |
+|----------------|-------------|----------------|
+| `GET /api/v1/health` | Database & Redis readiness probe | Public |
+| `POST /api/v1/auth/login` | Operator login (sets `HttpOnly` + CSRF cookies) | Public (Rate-limited) |
+| `POST /api/v1/auth/refresh` | Single-use refresh token rotation | Refresh Cookie + CSRF |
+| `POST /api/v1/auth/logout` | Revoke refresh token & clear session cookies | Access Cookie + CSRF |
+| `GET /api/v1/auth/me` | Current operator profile & RBAC role | Access Cookie |
+| `GET /api/v1/servers` | List monitored nodes | RBAC (`admin`, `operator`, `viewer`) |
+| `POST /api/v1/servers` | Provision new node & return one-time `agk_` token | RBAC (`admin`) + CSRF |
+| `GET /api/v1/servers/{server_id}` | Inspect single node metadata | RBAC (`admin`, `operator`, `viewer`) |
+| `POST /api/v1/servers/{server_id}/rotate-secret` | Rotate node HMAC token atomically | RBAC (`admin`) + CSRF |
+| `GET /api/v1/servers/{server_id}/metrics` | TimescaleDB `time_bucket` series (`10s`, `1m`, `5m`, `1h`) | RBAC (`admin`, `operator`, `viewer`) |
+| `POST /api/v1/ingest/metrics` | Zero-Log agent telemetry ingestion (`202 Accepted`) | Agent `HMAC-SHA256` |
+| `GET /api/v1/reports/outages` | Recorded node outage windows (`ongoing` / `resolved`) | RBAC (`admin`, `operator`, `viewer`) |
+| `GET /api/v1/reports/resource-maxima` | Per-node peak CPU, RAM, Disk & Network records | RBAC (`admin`, `operator`, `viewer`) |
+| `GET /api/v1/reports/telegram/fleet-health` | Complete fleet summary JSON for Telegram bots | RBAC (`admin`, `operator`, `viewer`) |
+| `GET /api/v1/reports/telegram/outages` | Structured outage report for Telegram bots | RBAC (`admin`, `operator`, `viewer`) |
+| `GET /api/v1/reports/telegram/resource-maxima` | Structured peak resource report for Telegram bots | RBAC (`admin`, `operator`, `viewer`) |
+| `GET /api/v1/stream/events` | Real-time unbuffered SSE telemetry stream | Access Cookie |
 
 ---
 
 # 🖥️ Frontend Pages
 
-| Page | Path | Status |
-|------|------|--------|
-| Login | `LoginPage.tsx` | ✅ Implemented |
-| Overview / Dashboard | `OverviewPage.tsx` | ✅ Implemented |
-| Servers (fleet list) | `ServersPage.tsx` | ✅ Implemented |
-| Server Details | `ServerDetailsPage.tsx` | ✅ Implemented |
-| Reports | `ReportsPage.tsx` | ✅ Implemented |
-| Settings | `SettingsPage.tsx` | ✅ Implemented |
-| Phase 2 Module | `Phase2ModulePlaceholder.tsx` | 🚧 Placeholder |
-
-Bilingual support: **English (`LTR`)** and **Persian (`RTL`, Solar Hijri Jalali)** via `i18next`.
+| Page | Component | Key Features |
+|------|-----------|--------------|
+| Login | `LoginPage.tsx` | Argon2id operator sign-in, instant `EN`/`FA` language switch, Zero-Log notice |
+| Command Overview | `OverviewPage.tsx` | Fleet counters, live aggregate throughput, real-time SSE chart & event feed, node matrix |
+| Monitored Nodes | `ServersPage.tsx` | Per-server CPU/RAM/Disk bars, live/hourly/daily throughput, node provisioning & key rotation |
+| Server Details | `ServerDetailsPage.tsx` | Multi-resolution (`10s`/`1m`/`5m`/`1h`) CPU/RAM & RX/TX charts, allowlisted systemd units |
+| Reports | `ReportsPage.tsx` | Outage window history, per-server peak resource cards, threshold indicators, Telegram JSON copy |
+| Security Settings | `SettingsPage.tsx` | Operator RBAC profile, active Jalali/Gregorian timestamp preview, security invariants |
 
 ---
 
 # 🚀 Installation Guide
 
-## Option A — Interactive One-Click Panel Installer (Linux / macOS — Recommended)
+## Option A — Interactive One-Line Installer & Manager (Recommended)
 
-Run directly on a fresh server (clones the repository automatically if not already inside it):
+Run directly on Ubuntu / Debian / Linux VPS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install.sh -o install.sh && bash install.sh
+curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install.sh -o install.sh && bash install.sh
 ```
 
-Or run from a local checkout:
+The interactive manager provides:
+1. **Install Fresh Panel:** Installs Docker & Compose if missing, asks for **Domain (HTTPS)** or **IP (HTTP)** access, configures admin credentials and 256-bit cryptographic secrets in `.env` (`chmod 600`), runs database migrations, optionally provisions Let's Encrypt SSL via Certbot (staged for unprivileged Nginx `UID 101`), and optionally auto-registers & installs the local monitoring agent.
+2. **Update Existing Panel:** Pulls latest repository changes and rebuilds containers **without** deleting database volumes.
+3. **Certificate Settings (SSL / Certbot):** Issue, renew, or switch domains with zero-downtime webroot/standalone support.
+4. **Install Monitoring Agent (Node):** Auto-registers the node against the local Panel API (or accepts a UUID + `agk_` token from a remote panel) and deploys the hardened `ainguard-agent.service`.
+
+## Option B — Standalone Node Agent Deployment (Remote VPN / PasarGuard Servers)
+
+On any remote Linux / PasarGuard / Xray / WireGuard / OpenVPN server:
 
 ```bash
-git clone https://github.com/bitbyali/ai-network-guardian.git
-cd ai-network-guardian
-bash scripts/install.sh
+sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh)
 ```
 
-What [`scripts/install-panel.sh`](./scripts/install-panel.sh) automates:
+1. In the Main Panel, open **Monitored Nodes → Register Node** to obtain the **Server UUID** and one-time **`agk_...` Agent Token**.
+2. Enter the Main Panel URL, Node Slug, UUID, and Agent Token when prompted by `install-node.sh`.
+3. Verify live telemetry in the dashboard and check service health via `sudo systemctl status ainguard-agent`.
 
-- Verifies `docker` and `docker compose` (v2+) availability before making changes
-- Prompts interactively for your initial `ADMIN_USERNAME` and hidden `ADMIN_PASSWORD` (with confirmation)
-- Creates `.env` from `.env.example` if absent, enforces restrictive `chmod 600` permissions, safely escapes special characters, and generates 256-bit cryptographic secrets (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET_KEY`, `AGENT_KEY_PEPPER`) only when unset or still at template defaults
-- Builds and launches the isolated stack via `docker compose up -d --build`
-- Stores `ADMIN_USERNAME` and `ADMIN_PASSWORD` directly in `.env` so you can update them there anytime later and run `docker compose up -d` to sync
-
-## Option B — Manual Setup (Linux / macOS / Windows)
-
-**Linux / macOS:**
+## Option C — Manual Docker Compose Setup
 
 ```bash
-git clone https://github.com/bitbyali/ai-network-guardian.git
-cd ai-network-guardian
+git clone https://github.com/bitbyali/AI-Network-Guardian.git
+cd AI-Network-Guardian
 cp .env.example .env
 chmod 600 .env
-```
-
-**Windows (PowerShell):**
-
-```powershell
-git clone https://github.com/bitbyali/ai-network-guardian.git
-cd ai-network-guardian
-Copy-Item .env.example .env
-```
-
-> **Important:** Edit `.env` before launching and replace placeholder values (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `JWT_SECRET_KEY`, `AGENT_KEY_PEPPER`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`) with strong secrets:
-
-```bash
-python3 -c "import secrets; print(secrets.token_hex(32))"
-```
-
-**Launch the Isolated Full-Stack Services:**
-
-```bash
+# Edit .env with strong POSTGRES_PASSWORD, REDIS_PASSWORD, JWT_SECRET_KEY, AGENT_KEY_PEPPER, ADMIN_USERNAME, ADMIN_PASSWORD
 docker compose up -d --build
-docker compose ps
 ```
 
-### 📋 After installation:
-
-**📋 Watch the logs** (press `Ctrl+C` to stop)
+For production HTTPS (ports `80` and `443` with certs in `/etc/ainguard/certs` owned by `101:101`):
 
 ```bash
-docker compose logs -f
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
-
-**⚙️ Config & Admin Credentials:** `./.env` (`chmod 600`, created from `./.env.example`)
-
-- `ADMIN_USERNAME` and `ADMIN_PASSWORD` live directly inside `./.env`. To change your admin username or password later, edit them inside `./.env` (keeping single quotes around `ADMIN_PASSWORD`) and run `docker compose up -d`
-
-**🌐 Local Gateway Entrypoint:** `http://127.0.0.1:8080`
-
-- Only the unprivileged `nginx` container binds to host loopback (`127.0.0.1:8080`); `timescaledb`, `redis`, `backend`, and `frontend` remain strictly on internal Docker networks
-- Sign in using `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env` (seeded and synced idempotently by the `migrate` init container)
-
-**🔒 Production TLS 1.3 Deployment (`docker-compose.prod.yml` + `deploy/nginx/nginx.prod.conf`):**
-
-- Stage your TLS certificate chain (`fullchain.pem` `0644` and `privkey.pem` `0600`, owned by `101:101` for unprivileged Nginx) in `/etc/ainguard/certs`
-- Set `APP_ENV=production`, `COOKIE_SECURE=true`, and `CORS_ORIGINS=["https://YOUR_DOMAIN"]` in `.env`
-- Launch with the production Compose override:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-```
-
-**🛠️ Local Host Development Override (`docker-compose.dev.yml`):**
-
-- To run host-side `pytest`, local `uvicorn`, or the synthetic ML benchmark against containerized TimescaleDB and Redis (bound strictly to `127.0.0.1:5432` and `127.0.0.1:6379`):
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d timescaledb redis
-```
-
-**🔗 For remote server testing without a domain:** Use SSH port forwarding:
-
-```bash
-ssh -L 8080:127.0.0.1:8080 user@serverip
-```
-
-Then access: `http://127.0.0.1:8080`
-
-> ⚠️ **Testing only** - For production deployments with remote agents, configure HTTPS via `deploy/nginx/nginx.prod.conf`.
-
-### 🔧 Next Steps (Node / Monitoring Agent Deployment):
-
-Deploy the unprivileged Zero-Log `ainguard-agent` on any Linux, PasarGuard, Xray, WireGuard, or OpenVPN node using the interactive one-click node installer (full manual & production reference in [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md)):
-
-**One-Click Node Installer (Linux / PasarGuard VPN Nodes — Recommended):**
-
-```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/ai-network-guardian/main/scripts/install-node.sh)
-```
-
-*(Or from a cloned checkout: `sudo ./scripts/install-node.sh`)*
-
-What [`scripts/install-node.sh`](./scripts/install-node.sh) automates:
-
-- Creates the locked-down unprivileged `ainguard-agent` system user (`NO root` runtime, `NO Scapy`, `NO CAP_NET_RAW`) and installs `/opt/ainguard-agent/venv`
-- Writes credentials with strict `0600` permissions and safe single-quote escaping to both editable `./.env` and `/etc/ainguard/agent.env` (owned by `ainguard-agent`)
-- Installs, enables, and restarts the hardened `ainguard-agent.service` systemd unit when systemd is present
-- Prints a complete **Node Connection & Main Panel Summary** block at the end
 
 ---
 
 # 🔐 Security Notes
 
-⚠️ **Read before deploying:**
-
-1. **Never commit `.env`.** It is gitignored, but if you already created one locally, treat it as sensitive and rotate secrets before pushing.
-2. **Change default credentials.** `.env.example` ships with predictable placeholder values for `JWT_SECRET_KEY`, `AGENT_KEY_PEPPER`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD`. The installer will replace them with random secrets only if they are still at template defaults — if you manually set weak values, they are preserved.
-3. **Agent HMAC keys** are encrypted at rest with `AES-256-GCM` using `AGENT_KEY_PEPPER`. Rotate this pepper if you suspect compromise.
-4. **No remote code execution.** The agent never uses `Scapy`, `CAP_NET_RAW`, or `shell=True`. Metrics are collected solely via unprivileged OS interfaces (`psutil`, `/proc/net/dev`, TCP connect latency, `dnspython` timing).
-5. **Zero outbound PII.** The AI anonymizer strips real IPs and hostnames before any external LLM call. Set `GEMINI_API_KEY=` to use the built-in deterministic fallback and keep all analysis offline.
+1. **Never commit `.env`** — keep permissions at `0600` (`chmod 600 .env`).
+2. **Production HTTPS (`COOKIE_SECURE=true`)** — always enable SSL via option `1` or `3` in `install.sh` when accessing the panel over the internet or connecting remote monitoring agents.
+3. **Zero-Log Enforcement** — `MetricIngestPayload` rejects any unexpected payload field with `HTTP 422`, Nginx runs with `access_log off`, and `ainguard-agent` never inspects per-client sockets or packets.
+4. **Updating Admin Credentials** — edit `ADMIN_USERNAME` / `ADMIN_PASSWORD` (single-quoted) inside `.env` anytime and run `docker compose up -d` to sync idempotently.
 
 ---
 
@@ -377,14 +250,11 @@ What [`scripts/install-node.sh`](./scripts/install-node.sh) automates:
 
 | Document | Description |
 |----------|-------------|
-| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | System architecture & data pipeline |
-| [`docs/SECURITY.md`](./docs/SECURITY.md) | Security-by-design & Zero-Log controls |
-| [`docs/ML_PIPELINE.md`](./docs/ML_PIPELINE.md) | Explainable ML & forecasting pipeline |
-| [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md) | Linux & PasarGuard agent deployment guide |
-| [`GEMINI.md`](./GEMINI.md) | Engineering constitution / security invariants |
-| [`README-fa.md`](./README-fa.md) | مستندات فارسی (Persian README) |
-
-> **Contributing:** Issues, security reviews, and pull requests are welcome on [GitHub](https://github.com/bitbyali/ai-network-guardian).
+| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | System architecture, TimescaleDB schema & outage pipeline |
+| [`docs/SECURITY.md`](./docs/SECURITY.md) | Security-by-design controls & Zero-Log guarantees |
+| [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md) | Linux & PasarGuard monitoring agent deployment reference |
+| [`GEMINI.md`](./GEMINI.md) | Master engineering constitution |
+| [`README-fa.md`](./README-fa.md) | مستندات کامل فارسی (Persian README) |
 
 ---
 
