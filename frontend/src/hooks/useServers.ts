@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch } from "../lib/api";
 import type {
+  AnalyticalReportResponse,
   BucketInterval,
   FleetHealthReport,
   FleetMetricSeriesResponse,
@@ -96,6 +97,21 @@ export function useDeleteServer() {
       void queryClient.invalidateQueries({ queryKey: ["fleet-metrics"] });
       void queryClient.invalidateQueries({ queryKey: ["reports"] });
     },
+  });
+}
+
+export function useAnalyticalReport(lookbackMinutes = 1440, serverId?: string) {
+  const params = new URLSearchParams({
+    lookback_minutes: String(lookbackMinutes),
+  });
+  if (serverId && serverId !== "all") {
+    params.set("server_id", serverId);
+  }
+  return useQuery({
+    queryKey: ["reports", "summary", lookbackMinutes, serverId ?? "all"],
+    queryFn: () =>
+      apiFetch<AnalyticalReportResponse>(`/api/v1/reports/summary?${params.toString()}`),
+    refetchInterval: 30_000,
   });
 }
 
