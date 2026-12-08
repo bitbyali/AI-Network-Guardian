@@ -115,6 +115,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      network: host
     container_name: ainguard-backend
     restart: unless-stopped
     mem_limit: 160m
@@ -159,6 +160,7 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      network: host
     container_name: ainguard-frontend
     restart: unless-stopped
     mem_limit: 32m
