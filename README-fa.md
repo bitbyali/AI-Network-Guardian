@@ -168,6 +168,7 @@ ai-network-guardian/
 | `POST /api/v1/servers` | ثبت سرور جدید و دریافت توکن یک‌بارمصرف `agk_` | نقش `admin` + CSRF |
 | `GET /api/v1/servers/{server_id}` | جزئیات یک سرور مشخص | نقش‌های `admin`, `operator`, `viewer` |
 | `POST /api/v1/servers/{server_id}/rotate-secret` | چرخش کلید HMAC ایجنت | نقش `admin` + CSRF |
+| `DELETE /api/v1/servers/{server_id}` | حذف کامل سرور و تاریخچه متریک‌های آن از پنل | نقش `admin` + CSRF |
 | `GET /api/v1/servers/fleet/metrics` | سری زمانی تجمیعی کل ناوگان (تا ۳۰ روز) | نقش‌های `admin`, `operator`, `viewer` |
 | `GET /api/v1/servers/{server_id}/metrics` | داده‌های سری زمانی هر سرور (`10s` تا `1d` برای ۳۰ روز) | نقش‌های `admin`, `operator`, `viewer` |
 | `POST /api/v1/ingest/metrics` | دریافت تله‌متری امضاشده از ایجنت (`202 Accepted`) | امضای `HMAC-SHA256` ایجنت |
@@ -207,14 +208,15 @@ curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/s
 1. **نصب کامل پنل (`Install Fresh Panel`):** نصب خودکار Docker و Compose در صورت نبودن، پرسیدن روش دسترسی (**دامنه با SSL** یا **IP**)، دریافت نام کاربری و گذرواژه ادمین، تولید کلیدهای تصادفی ۲۵۶بیتی در `.env` (`chmod 600`)، دریافت و تنظیم خودکار گواهی Let's Encrypt با مالکیت امن `101:101` برای Nginx غیرریشه، و امکان ثبت و نصب خودکار ایجنت مانیتورینگ روی همین سرور.
 2. **بروزرسانی پنل (`Update Existing Panel`):** دریافت آخرین تغییرات مخزن و بازسازی کانتینرها **بدون پاک شدن اطلاعات دیتابیس**.
 3. **تنظیمات گواهی SSL (`Certificate Settings`):** صدور، تمدید یا تغییر دامنه گواهی HTTPS.
-4. **نصب ایجنت مانیتورینگ (`Install Monitoring Agent`):** ثبت خودکار نود در پنل محلی (یا اتصال با UUID و توکن `agk_` به پنل راه‌دور) و فعال‌سازی سرویس `ainguard-agent.service`.
+4. **نصب ایجنت مانیتورینگ (`Install Monitoring Agent`):** نصب فوق‌سبک ایجنت روی نودها (**بدون نیاز به Docker روی سرور نود**)؛ با قابلیت ثبت کاملاً خودکار نود از طریق نام کاربری/رمز ادمین پنل یا وارد کردن دستی `UUID` و توکن `agk_`.
+5. **حذف کامل و پاک‌سازی وابستگی‌ها (`Complete Uninstall`):** حذف کامل ایجنت، کانتینرها، والیوم‌های دیتابیس، ایمیج‌ها، پوشه پروژه و در صورت تمایل پکیج‌های نصبی.
 
 ## روش دوم — نصب ایجنت روی سایر نودهای VPN / PasarGuard
 
 روی هر سرور لینوکسی دیگر که می‌خواهید به پنل اصلی متصل شود:
 
 ```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh)
+curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh -o install-node.sh && sudo bash install-node.sh
 ```
 
 کافی است در پنل اصلی از بخش **سرورهای تحت پایش ← ثبت سرور جدید**، شناسه `UUID` و توکن یک‌بارمصرف `agk_...` را دریافت کرده و در مراحل نصب وارد کنید.

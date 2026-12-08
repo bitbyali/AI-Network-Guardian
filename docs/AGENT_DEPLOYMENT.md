@@ -20,7 +20,7 @@ On any remote Linux / PasarGuard / Xray / WireGuard / OpenVPN server:
 4. Run on the target node:
 
 ```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh)
+curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh -o install-node.sh && sudo bash install-node.sh
 ```
 
 To update credentials later inside `.env` and apply them to `/etc/ainguard/agent.env`:

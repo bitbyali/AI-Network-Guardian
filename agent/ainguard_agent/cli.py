@@ -1,5 +1,7 @@
 import argparse
 import asyncio
+import ctypes
+import gc
 import logging
 import sys
 from collections.abc import Sequence
@@ -58,6 +60,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     config = AgentConfig.from_env(env_file=args.env_file)
     agent = MonitoringAgent(config)
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
     asyncio.run(agent.run_forever(once=args.once))
     return 0
 

@@ -178,47 +178,110 @@ install_pkg() {
 
 detect_pkg
 
-if ! command -v curl >/dev/null 2>&1; then info "Installing curl..."; install_pkg curl || die "curl install failed."; fi
+if ! command -v curl >/dev/null 2>&1; then info "Installing curl..."; install_pkg curl ca-certificates || die "curl install failed."; fi
 if ! command -v git >/dev/null 2>&1; then info "Installing git..."; install_pkg git || die "git install failed."; ok "git installed."; fi
 
-if ! command -v docker >/dev/null 2>&1; then
-  info "Installing Docker Engine..."
-  case "$PKG_MGR" in
-    apt)
-      install_pkg ca-certificates curl gnupg lsb-release
-      run_priv install -m 0755 -d /etc/apt/keyrings
-      curl -fsSL https://download.docker.com/linux/ubuntu/gpg | run_priv gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg
-      run_priv chmod a+r /etc/apt/keyrings/docker.gpg
-      echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | run_priv tee /etc/apt/sources.list.d/docker.list >/dev/null
-      install_pkg docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin || die "Docker install failed."
-      ;;
-    *)
-      install_pkg docker || die "Docker install failed."
-      ;;
+install_compose_cli_binary() {
+  local raw_arch compose_arch
+  raw_arch="$(uname -m 2>/dev/null || echo x86_64)"
+  case "$raw_arch" in
+    x86_64|amd64)   compose_arch="x86_64" ;;
+    aarch64|arm64)  compose_arch="aarch64" ;;
+    armv7l|armv7)   compose_arch="armv7" ;;
+    *)              return 1 ;;
   esac
-  run_priv systemctl enable --now docker 2>/dev/null || true
-  ok "Docker installed."
-fi
 
-if docker info >/dev/null 2>&1; then
-  DOCKER_USE_SUDO=0
-elif run_priv docker info >/dev/null 2>&1; then
-  DOCKER_USE_SUDO=1
-else
-  run_priv systemctl start docker 2>/dev/null || true
-  if run_priv docker info >/dev/null 2>&1; then
+  info "Downloading official Docker Compose v2 binary (${compose_arch})..."
+  run_priv mkdir -p /usr/local/lib/docker/cli-plugins /usr/libexec/docker/cli-plugins
+  if run_priv curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-${compose_arch}" \
+      -o /usr/local/lib/docker/cli-plugins/docker-compose; then
+    run_priv chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+    run_priv ln -sf /usr/local/lib/docker/cli-plugins/docker-compose /usr/libexec/docker/cli-plugins/docker-compose 2>/dev/null || true
+    return 0
+  fi
+  return 1
+}
+
+setup_official_docker_apt_repo() {
+  local os_id="ubuntu" codename=""
+  if [[ -r /etc/os-release ]]; then
+    # shellcheck disable=SC1091
+    os_id="$(. /etc/os-release && printf '%s' "${ID:-ubuntu}")"
+    # shellcheck disable=SC1091
+    codename="$(. /etc/os-release && printf '%s' "${VERSION_CODENAME:-}")"
+  fi
+  case "$os_id" in
+    ubuntu|debian) ;;
+    *) os_id="ubuntu" ;;
+  esac
+  if [[ -z "$codename" ]] && command -v lsb_release >/dev/null 2>&1; then
+    codename="$(lsb_release -cs 2>/dev/null || true)"
+  fi
+  [[ -n "$codename" ]] || return 1
+
+  install_pkg ca-certificates curl gnupg >/dev/null 2>&1 || true
+  run_priv install -m 0755 -d /etc/apt/keyrings
+  curl -fsSL "https://download.docker.com/linux/${os_id}/gpg" | run_priv gpg --dearmor --yes -o /etc/apt/keyrings/docker.gpg || return 1
+  run_priv chmod a+r /etc/apt/keyrings/docker.gpg
+  echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/${os_id} ${codename} stable" | \
+    run_priv tee /etc/apt/sources.list.d/docker.list >/dev/null
+}
+
+ensure_docker_and_compose() {
+  if ! command -v docker >/dev/null 2>&1; then
+    info "Installing Docker Engine..."
+    case "$PKG_MGR" in
+      apt)
+        if setup_official_docker_apt_repo && install_pkg docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin; then
+          :
+        else
+          warn "Official Docker apt repo unavailable; falling back to distro docker.io package..."
+          run_priv rm -f /etc/apt/sources.list.d/docker.list 2>/dev/null || true
+          install_pkg docker.io || die "Docker Engine install failed."
+        fi
+        ;;
+      *)
+        install_pkg docker || die "Docker Engine install failed."
+        ;;
+    esac
+    run_priv systemctl enable --now docker 2>/dev/null || true
+    ok "Docker installed."
+  fi
+
+  if docker info >/dev/null 2>&1; then
+    DOCKER_USE_SUDO=0
+  elif run_priv docker info >/dev/null 2>&1; then
     DOCKER_USE_SUDO=1
   else
-    die "Docker daemon is not running."
+    run_priv systemctl start docker 2>/dev/null || true
+    if run_priv docker info >/dev/null 2>&1; then
+      DOCKER_USE_SUDO=1
+    else
+      die "Docker daemon is not running."
+    fi
   fi
-fi
 
-if ! run_compose version >/dev/null 2>&1; then
-  info "Installing Docker Compose plugin..."
-  install_pkg docker-compose-plugin || die "docker-compose-plugin install failed."
-  ok "Docker Compose installed."
-fi
-ok "Docker and Docker Compose ready."
+  if ! run_compose version >/dev/null 2>&1; then
+    info "Installing Docker Compose v2 plugin..."
+    case "$PKG_MGR" in
+      apt)
+        install_pkg docker-compose-v2 || \
+        install_pkg docker-compose-plugin || \
+        { setup_official_docker_apt_repo && install_pkg docker-compose-plugin; } || \
+        install_compose_cli_binary || \
+        die "Docker Compose v2 installation failed."
+        ;;
+      *)
+        install_pkg docker-compose-plugin || \
+        install_compose_cli_binary || \
+        die "Docker Compose v2 installation failed."
+        ;;
+    esac
+    run_compose version >/dev/null 2>&1 || install_compose_cli_binary || die "Docker Compose v2 plugin not detected after install."
+    ok "Docker Compose v2 installed."
+  fi
+  ok "Docker and Docker Compose ready."
+}
 
 # ---------------------------------------------------------
 # Resolve project directory (ABSOLUTE PATH) & normalize permissions
@@ -515,6 +578,7 @@ stage_certs_and_enable_prod() {
 }
 
 do_cert_settings() {
+  ensure_docker_and_compose
   printf '\n%s--- SSL / Certbot ---%s\n' "$C_BOLD" "$C_RESET"
   printf '  1) New certificate\n  2) Renew existing certificates\n  3) Reissue / Change domain\n  4) Back\n'
   read -r -p "Select [1-4]: " cc || return
@@ -555,6 +619,7 @@ do_cert_settings() {
 # Update Existing Panel (non-destructive: preserves DB volumes)
 # ---------------------------------------------------------
 do_update_panel() {
+  ensure_docker_and_compose
   if [[ ! -f "$ENV_FILE" ]]; then
     warn "No existing .env found in $PROJECT_DIR. Run option 1 (Install Fresh Panel) first."
     return 1
@@ -589,10 +654,14 @@ do_update_panel() {
     check_panel_health "http://127.0.0.1:8080/api/v1/health"
   fi
 
-  # Upgrade local monitoring agent package in-place if active on this server
+  # Upgrade local monitoring agent package & systemd resource limits in-place if active on this server
   if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet ainguard-agent.service 2>/dev/null; then
     if [[ -x "/opt/ainguard-agent/venv/bin/pip" ]]; then
-      info "Updating local ainguard-agent package..."
+      info "Updating local ainguard-agent package & systemd unit..."
+      if [[ -f "${PROJECT_DIR}/agent/systemd/ainguard-agent.service" ]]; then
+        run_priv install -m 0644 "${PROJECT_DIR}/agent/systemd/ainguard-agent.service" /etc/systemd/system/ainguard-agent.service
+        run_priv systemctl daemon-reload 2>/dev/null || true
+      fi
       run_priv /opt/ainguard-agent/venv/bin/pip install --quiet --upgrade --force-reinstall --no-deps "${PROJECT_DIR}/agent" && \
       run_priv systemctl restart ainguard-agent.service && \
       ok "Local monitoring agent updated and restarted."
@@ -728,8 +797,13 @@ PY
 }
 
 do_install_agent() {
-  local default_be="${ACCESS:-}"
-  if [[ -z "$default_be" ]]; then
+  local has_local_panel=0
+  if [[ -f "$ENV_FILE" && -n "$(get_env_unquoted "POSTGRES_PASSWORD" "$ENV_FILE")" ]]; then
+    has_local_panel=1
+  fi
+
+  local default_be="${ACCESS:-$(get_env_unquoted "AINGUARD_BACKEND_URL" "$ENV_FILE")}"
+  if [[ -z "$default_be" && "$has_local_panel" == "1" ]]; then
     if is_prod_ssl_configured; then
       local cors_val
       cors_val="$(get_env_unquoted "CORS_ORIGINS" "$ENV_FILE")"
@@ -746,7 +820,7 @@ do_install_agent() {
   local default_slug default_ip default_vpn="linux" default_services="ssh"
   default_slug="$(detect_default_slug)"
   default_ip="$(detect_local_ip)"
-  if systemctl list-unit-files xray.service 2>/dev/null | grep -q 'xray\.service'; then
+  if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files xray.service 2>/dev/null | grep -q 'xray\.service'; then
     default_vpn="pasarguard"
     default_services="xray,nginx"
   fi
@@ -763,9 +837,21 @@ do_install_agent() {
     NSVCS="${AINGUARD_ALLOWED_SERVICES:-$default_services}"
   else
     printf '\n%s--- Monitoring Agent (Node) Setup ---%s\n' "$C_BOLD" "$C_RESET"
-    read -r -p "Backend URL [$default_be]: " BE || return
-    BE="${BE:-$default_be}"
-    BE="${BE%/}"
+    while true; do
+      if [[ -n "$default_be" ]]; then
+        read -r -p "Main Panel URL [$default_be]: " BE || return
+        BE="${BE:-$default_be}"
+      else
+        read -r -p "Main Panel URL (e.g. https://panel.example.com): " BE || return
+      fi
+      BE="${BE#"${BE%%[![:space:]]*}"}"
+      BE="${BE%"${BE##*[![:space:]]}"}"
+      BE="${BE%/}"
+      if [[ "$BE" =~ ^https?://[^[:space:]]+$ ]]; then
+        break
+      fi
+      warn "Enter a valid Main Panel URL starting with https:// or http://"
+    done
 
     while true; do
       read -r -p "Node Slug [$default_slug]: " NSLUG || return
@@ -795,7 +881,7 @@ do_install_agent() {
     NSVCS="${NSVCS:-$default_services}"
     NSVCS="${NSVCS//[[:space:]]/}"
 
-    read -r -p "Server UUID (leave blank to auto-register on local Panel): " SID || return
+    read -r -p "Server UUID (leave blank to auto-register on Panel): " SID || return
     SID="${SID//[[:space:]]/}"
     if [[ -n "$SID" ]]; then
       read -r -s -p "Agent Token (agk_... from Panel): " TOK || { printf '\n'; return; }
@@ -803,30 +889,40 @@ do_install_agent() {
     fi
   fi
 
-  # Auto-register against local Panel API when UUID/Token not manually supplied
+  # Auto-register against Panel API (local or remote) when UUID/Token not manually supplied
   if [[ -z "$SID" || -z "$TOK" ]]; then
-    local admin_u admin_p local_api origin_hdr reg_out
-    admin_u="${ADMIN_USER:-$(get_env_unquoted "ADMIN_USERNAME" "$ENV_FILE")}"
-    admin_p="${ADMIN_PASS:-$(get_env_unquoted "ADMIN_PASSWORD" "$ENV_FILE")}"
+    local admin_u="" admin_p="" target_api="" origin_hdr="$BE" reg_out=""
+    if (( has_local_panel == 1 )); then
+      admin_u="${ADMIN_USER:-$(get_env_unquoted "ADMIN_USERNAME" "$ENV_FILE")}"
+      admin_p="${ADMIN_PASS:-$(get_env_unquoted "ADMIN_PASSWORD" "$ENV_FILE")}"
+      if is_prod_ssl_configured; then
+        target_api="https://127.0.0.1"
+      else
+        target_api="http://127.0.0.1:8080"
+      fi
+    else
+      target_api="$BE"
+    fi
 
     if [[ -z "$admin_u" || -z "$admin_p" ]]; then
-      die "Cannot auto-register node without ADMIN_USERNAME/ADMIN_PASSWORD in $ENV_FILE. Provide Server UUID and Agent Token from the Panel UI."
+      printf '\n%s--- Main Panel Admin Login (for automatic node registration) ---%s\n' "$C_BOLD" "$C_RESET"
+      read -r -p "Main Panel Admin Username: " admin_u || return
+      read -r -s -p "Main Panel Admin Password: " admin_p || { printf '\n'; return; }
+      printf '\n'
     fi
 
-    if is_prod_ssl_configured; then
-      local_api="https://127.0.0.1"
-    else
-      local_api="http://127.0.0.1:8080"
+    if ! command -v python3 >/dev/null 2>&1; then
+      info "Installing python3 for Panel API auto-registration..."
+      install_pkg python3 || die "python3 is required."
     fi
-    origin_hdr="$BE"
 
-    info "Auto-registering node '$NSLUG' on Panel API..."
-    if reg_out="$(auto_register_node_via_panel_api "$local_api" "$origin_hdr" "$admin_u" "$admin_p" "$NSLUG" "$NIP" "$NVPN" "$NSVCS")"; then
+    info "Auto-registering node '$NSLUG' on Panel API ($BE)..."
+    if reg_out="$(auto_register_node_via_panel_api "$target_api" "$origin_hdr" "$admin_u" "$admin_p" "$NSLUG" "$NIP" "$NVPN" "$NSVCS")"; then
       SID="${reg_out%%|*}"
       TOK="${reg_out#*|}"
       ok "Node '$NSLUG' provisioned in Panel (Server ID: $SID)."
     else
-      warn "Auto-registration against local Panel failed. Register the node in the Panel UI and re-run option 4 with UUID & Token."
+      warn "Auto-registration against Panel failed. Register the node in the Panel UI and re-run option 4 with UUID & Token."
       return 1
     fi
   fi
@@ -852,6 +948,7 @@ do_install_agent() {
 # Fresh install flow
 # ---------------------------------------------------------
 do_fresh_install() {
+  ensure_docker_and_compose
   clean_previous
   prompt_domain_or_ip
   prompt_admin
@@ -896,6 +993,106 @@ print_summary() {
 }
 
 # ---------------------------------------------------------
+# Complete Uninstaller (Panel, Agent, Volumes, Images & Dependencies)
+# ---------------------------------------------------------
+uninstall_agent_local() {
+  if [[ -f "${PROJECT_DIR}/scripts/install-node.sh" ]]; then
+    run_priv bash "${PROJECT_DIR}/scripts/install-node.sh" --uninstall
+  else
+    run_priv systemctl stop ainguard-agent.service 2>/dev/null || true
+    run_priv systemctl disable ainguard-agent.service 2>/dev/null || true
+    run_priv rm -f /etc/systemd/system/ainguard-agent.service
+    run_priv systemctl daemon-reload 2>/dev/null || true
+    run_priv rm -rf /opt/ainguard-agent /etc/ainguard/agent.env
+    run_priv userdel ainguard-agent 2>/dev/null || true
+    ok "Monitoring agent removed."
+  fi
+}
+
+uninstall_panel_stack() {
+  if command -v docker >/dev/null 2>&1; then
+    if docker info >/dev/null 2>&1; then DOCKER_USE_SUDO=0
+    elif run_priv docker info >/dev/null 2>&1; then DOCKER_USE_SUDO=1
+    fi
+    info "Stopping and removing AI Network Guardian containers, networks & database volumes..."
+    run_compose -f docker-compose.yml -f docker-compose.prod.yml down -v --remove-orphans 2>/dev/null || \
+      run_compose down -v --remove-orphans 2>/dev/null || true
+    run_docker rm -f ainguard-migrate ainguard-backend ainguard-frontend ainguard-nginx ainguard-timescaledb ainguard-redis 2>/dev/null || true
+
+    info "Removing AI Network Guardian Docker images & build cache..."
+    run_docker rmi -f ainguard-backend:local ainguard-frontend:local \
+      timescale/timescaledb:latest-pg16 redis:7-alpine nginxinc/nginx-unprivileged:1.27-alpine \
+      node:22-alpine python:3.12-slim 2>/dev/null || true
+    run_docker builder prune -f >/dev/null 2>&1 || true
+  fi
+
+  run_priv rm -rf /etc/ainguard/certs
+  run_priv rmdir /etc/ainguard 2>/dev/null || true
+  rm -f "$ENV_FILE"
+  ok "Panel containers, volumes, images, and staged SSL certs removed."
+}
+
+do_complete_uninstall() {
+  printf '\n%s%s--- Complete Uninstall & Dependency Cleanup ---%s\n' "$C_BOLD" "$C_RED" "$C_RESET"
+  printf '  1) Remove Monitoring Agent (Node) only (service, /opt/ainguard-agent, user & agent.env)\n'
+  printf '  2) Remove Main Panel only (containers, DB volumes, Docker images & /etc/ainguard/certs)\n'
+  printf '  3) FULL WIPE: Remove EVERYTHING (Panel + Agent + Volumes + Images + Project Directory + optional host packages)\n'
+  printf '  4) Back\n\n'
+  read -r -p "Select [1-4]: " uc || return
+
+  case "$uc" in
+    1)
+      read -r -p "Confirm removing Monitoring Agent from this server? [y/N]: " c1 || return
+      [[ "$c1" =~ ^[Yy]$ ]] || { info "Cancelled."; return; }
+      uninstall_agent_local
+      ;;
+    2)
+      read -r -p "WARNING: This permanently deletes Panel containers and ALL database metrics! Continue? [y/N]: " c2 || return
+      [[ "$c2" =~ ^[Yy]$ ]] || { info "Cancelled."; return; }
+      uninstall_panel_stack
+      ;;
+    3)
+      printf '%sWARNING: This will permanently remove ALL AI Network Guardian services, database data, agent files, and %s!%s\n' "$C_RED" "$PROJECT_DIR" "$C_RESET"
+      read -r -p "Type 'yes' to confirm FULL WIPE: " c3 || return
+      if [[ "$c3" != "yes" ]]; then
+        info "Full wipe cancelled."
+        return
+      fi
+      uninstall_agent_local
+      uninstall_panel_stack
+      run_priv rm -rf /etc/ainguard
+
+      read -r -p "Also uninstall host Docker & Certbot packages (ONLY if no other apps use Docker)? [y/N]: " rm_pkgs || rm_pkgs="n"
+      if [[ "$rm_pkgs" =~ ^[Yy]$ ]]; then
+        info "Removing Certbot and Docker packages..."
+        case "$PKG_MGR" in
+          apt)
+            run_priv env DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq \
+              certbot python3-certbot-nginx docker-ce docker-ce-cli containerd.io \
+              docker-buildx-plugin docker-compose-plugin docker-compose-v2 docker.io >/dev/null 2>&1 || true
+            run_priv env DEBIAN_FRONTEND=noninteractive apt-get autoremove -y -qq >/dev/null 2>&1 || true
+            run_priv rm -f /etc/apt/sources.list.d/docker.list /etc/apt/keyrings/docker.gpg /usr/local/lib/docker/cli-plugins/docker-compose
+            ;;
+          dnf|yum)
+            run_priv "$PKG_MGR" remove -y -q certbot python3-certbot-nginx docker docker-ce docker-ce-cli containerd.io docker-compose-plugin >/dev/null 2>&1 || true
+            run_priv rm -f /usr/local/lib/docker/cli-plugins/docker-compose
+            ;;
+        esac
+        ok "Host Docker & Certbot packages removed."
+      fi
+
+      local target_dir="$PROJECT_DIR"
+      cd / || true
+      rm -rf "$target_dir"
+      ok "Project directory ${target_dir} deleted. AI Network Guardian has been completely removed!"
+      exit 0
+      ;;
+    4) return ;;
+    *) warn "Invalid selection." ;;
+  esac
+}
+
+# ---------------------------------------------------------
 # Main Menu
 # ---------------------------------------------------------
 main_menu() {
@@ -908,15 +1105,17 @@ main_menu() {
     printf '  %s2.%s Update Existing Panel\n' "$C_BOLD" "$C_RESET"
     printf '  %s3.%s Certificate Settings (SSL / Certbot)\n' "$C_BOLD" "$C_RESET"
     printf '  %s4.%s Install Monitoring Agent (Node)\n' "$C_BOLD" "$C_RESET"
-    printf '  %s5.%s Exit\n\n' "$C_BOLD" "$C_RESET"
-    read -r -p "Select option [1-5]: " choice || exit 0
+    printf '  %s5.%s Complete Uninstall (Remove Panel, Agent & Dependencies)\n' "$C_RED" "$C_RESET"
+    printf '  %s6.%s Exit\n\n' "$C_BOLD" "$C_RESET"
+    read -r -p "Select option [1-6]: " choice || exit 0
 
     case "$choice" in
       1) do_fresh_install ;;
       2) do_update_panel ;;
       3) do_cert_settings ;;
       4) do_install_agent ;;
-      5) printf '\n%sGoodbye!%s\n' "$C_GREEN" "$C_RESET"; exit 0 ;;
+      5) do_complete_uninstall ;;
+      6) printf '\n%sGoodbye!%s\n' "$C_GREEN" "$C_RESET"; exit 0 ;;
       *) warn "Invalid option."; sleep 1; continue ;;
     esac
     printf '\n%sPress Enter to return to menu...%s\n' "$C_CYAN" "$C_RESET"

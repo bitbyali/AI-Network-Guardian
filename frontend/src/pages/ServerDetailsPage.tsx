@@ -1,12 +1,13 @@
-import { Activity, ArrowLeft, Cpu, HardDrive, Network } from "lucide-react";
+import { Activity, ArrowLeft, Cpu, HardDrive, Network, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { TelemetryAreaChart } from "../components/charts/TelemetryAreaChart";
 import { LuxuryCard } from "../components/ui/LuxuryCard";
 import { StatusBadge, SyntheticNodeBadge } from "../components/ui/StatusBadge";
-import { useServerDetail, useServerMetrics } from "../hooks/useServers";
+import { useAuth } from "../hooks/useAuth";
+import { useDeleteServer, useServerDetail, useServerMetrics } from "../hooks/useServers";
 import {
   formatBandwidthBps,
   formatBytesVolume,
@@ -33,8 +34,12 @@ const TIME_RANGES: RangeOption[] = [
 
 export function ServerDetailsPage() {
   const { serverId } = useParams<{ serverId: string }>();
+  const navigate = useNavigate();
   const { t } = useTranslation();
+  const { isAdmin } = useAuth();
+  const deleteMutation = useDeleteServer();
   const [rangeKey, setRangeKey] = useState<TimeRangeKey>("24h");
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const activeRange = TIME_RANGES.find((r) => r.key === rangeKey) ?? TIME_RANGES[3];
   const { data: server } = useServerDetail(serverId);
@@ -93,22 +98,58 @@ export function ServerDetailsPage() {
           <p className="text-xs text-slate-400">{t("details.retentionSubtitle")}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-obsidian-900 p-1">
-          <span className="px-2 text-xs text-slate-400">{t("details.rangeLabel")}:</span>
-          {TIME_RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              onClick={() => setRangeKey(r.key)}
-              className={`rounded-lg px-2.5 py-1 text-xs transition ${
-                rangeKey === r.key
-                  ? "bg-gold-500 font-semibold text-obsidian-950"
-                  : "text-slate-300 hover:bg-white/5"
-              }`}
-            >
-              {t(`ranges.${r.key}`)}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-obsidian-900 p-1">
+            <span className="px-2 text-xs text-slate-400">{t("details.rangeLabel")}:</span>
+            {TIME_RANGES.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                onClick={() => setRangeKey(r.key)}
+                className={`rounded-lg px-2.5 py-1 text-xs transition ${
+                  rangeKey === r.key
+                    ? "bg-gold-500 font-semibold text-obsidian-950"
+                    : "text-slate-300 hover:bg-white/5"
+                }`}
+              >
+                {t(`ranges.${r.key}`)}
+              </button>
+            ))}
+          </div>
+
+          {isAdmin && server ? (
+            confirmDelete ? (
+              <div className="flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 p-1 text-xs">
+                <button
+                  type="button"
+                  disabled={deleteMutation.isPending}
+                  onClick={async () => {
+                    await deleteMutation.mutateAsync(server.id);
+                    navigate("/servers");
+                  }}
+                  className="rounded-lg bg-rose-500 px-2.5 py-1 font-semibold text-white hover:bg-rose-400"
+                >
+                  {t("servers.confirmDeleteBtn")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(false)}
+                  className="rounded-lg px-2 py-1 text-slate-300 hover:bg-white/5"
+                >
+                  {t("servers.cancel")}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t("servers.deleteNode")}
+              </button>
+            )
+          ) : null}
         </div>
       </div>
 

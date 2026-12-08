@@ -1,4 +1,4 @@
-import { Check, Copy, KeyRound, ShieldAlert } from "lucide-react";
+import { Check, Copy, KeyRound, ShieldAlert, Terminal } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -9,33 +9,28 @@ interface SecretVaultModalProps {
   onClose: () => void;
 }
 
+const NODE_INSTALL_CMD =
+  "curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh -o install-node.sh && sudo bash install-node.sh";
+
 export function SecretVaultModal({ provisioned, onClose }: SecretVaultModalProps) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  const [copiedField, setCopiedField] = useState<string | null>(null);
 
   if (!provisioned) {
     return null;
   }
 
-  const envSnippet = [
-    "# chmod 0600 /etc/ainguard/agent.env",
-    `AINGUARD_BACKEND_URL=${window.location.origin}`,
-    `AINGUARD_SERVER_ID=${provisioned.server.id}`,
-    `AINGUARD_AGENT_TOKEN=${provisioned.agent_token}`,
-    `AINGUARD_INTERVAL_SEC=${provisioned.server.collection_interval_sec}`,
-    "AINGUARD_ALLOWED_PORTS=443,8443",
-    `AINGUARD_ALLOWED_SERVICES=${provisioned.server.allowed_services.join(",")}`,
-  ].join("\n");
+  const panelUrl = window.location.origin;
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(provisioned.agent_token);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copyValue = async (key: string, val: string) => {
+    await navigator.clipboard.writeText(val);
+    setCopiedField(key);
+    setTimeout(() => setCopiedField(null), 2000);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-xl rounded-2xl border border-gold-400/30 bg-obsidian-900 p-6 shadow-luxury">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gold-400/30 bg-obsidian-900 p-6 shadow-luxury">
         <div className="flex items-center gap-3 text-gold-400">
           <KeyRound className="h-5 w-5 shrink-0" />
           <h3 className="text-lg font-semibold">{t("servers.vaultTitle")}</h3>
@@ -46,35 +41,67 @@ export function SecretVaultModal({ provisioned, onClose }: SecretVaultModalProps
           <p>{t("servers.vaultWarning")}</p>
         </div>
 
-        <div className="mt-4">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-obsidian-950 p-3" dir="ltr">
-            <code className="truncate font-mono text-xs text-emerald-300">
-              {provisioned.agent_token}
-            </code>
+        {/* Step 1: Run 1-line installer on target node */}
+        <div className="mt-4 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+              <Terminal className="h-3.5 w-3.5 text-gold-400" />
+              {t("servers.step1InstallCmd")}
+            </p>
             <button
               type="button"
-              onClick={() => void handleCopy()}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gold-400/40 bg-gold-500/15 px-3 py-1.5 text-xs font-medium text-gold-400 hover:bg-gold-500/25"
+              onClick={() => void copyValue("cmd", NODE_INSTALL_CMD)}
+              className="inline-flex items-center gap-1 rounded-lg border border-gold-400/40 bg-gold-500/15 px-2.5 py-1 text-[11px] font-medium text-gold-400 hover:bg-gold-500/25"
             >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? t("servers.copied") : t("servers.copyToken")}
+              {copiedField === "cmd" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              {copiedField === "cmd" ? t("servers.copied") : t("servers.copyCmd")}
             </button>
           </div>
-        </div>
-
-        <div className="mt-4">
-          <p className="mb-1.5 text-xs font-medium text-slate-400">
-            {t("servers.envSnippetLabel")}
-          </p>
           <pre
             dir="ltr"
-            className="overflow-x-auto rounded-xl border border-white/10 bg-obsidian-950 p-3.5 font-mono text-[11px] leading-relaxed text-slate-300"
+            className="overflow-x-auto rounded-xl border border-white/10 bg-obsidian-950 p-3 font-mono text-[11px] text-sky-300"
           >
-            {envSnippet}
+            {NODE_INSTALL_CMD}
           </pre>
         </div>
 
-        <div className="mt-6 flex justify-end">
+        {/* Step 2: Paste Panel URL, UUID, and Agent Token */}
+        <div className="mt-4 space-y-2.5">
+          <p className="text-xs font-semibold text-slate-200">{t("servers.step2PasteValues")}</p>
+
+          {[
+            { key: "url", label: "Main Panel URL", value: panelUrl, color: "text-slate-200" },
+            { key: "uuid", label: "Node Server UUID", value: provisioned.server.id, color: "text-sky-300" },
+            { key: "tok", label: "Agent Token", value: provisioned.agent_token, color: "text-emerald-300" },
+          ].map((item) => (
+            <div
+              key={item.key}
+              className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-obsidian-950 px-3 py-2"
+              dir="ltr"
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] text-slate-400">{item.label}</p>
+                <code className={`block truncate font-mono text-xs ${item.color}`}>
+                  {item.value}
+                </code>
+              </div>
+              <button
+                type="button"
+                onClick={() => void copyValue(item.key, item.value)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-obsidian-900 px-2.5 py-1.5 text-xs text-slate-200 hover:border-gold-400/40 hover:text-gold-400"
+              >
+                {copiedField === item.key ? <Check className="h-3.5 w-3.5 text-cyber-emerald" /> : <Copy className="h-3.5 w-3.5" />}
+                {copiedField === item.key ? t("servers.copied") : t("servers.copyToken")}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
+          {t("servers.autoRegisterTip")}
+        </p>
+
+        <div className="mt-5 flex justify-end">
           <button
             type="button"
             onClick={onClose}

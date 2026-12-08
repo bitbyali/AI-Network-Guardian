@@ -1,14 +1,16 @@
 import secrets
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_roles
 from app.core.audit import record_audit_log
 from app.core.security import generate_agent_credentials
 from app.db.session import get_db
+from app.models.metric import ServerMetric
+from app.models.reporting import ServerOutageWindow, ServerResourceMax
 from app.models.server import Server
 from app.models.user import User
 from app.schemas.server import (
@@ -142,3 +144,35 @@ async def rotate_server_secret(
         server=ServerResponse.model_validate(server),
         agent_token=raw_agent_token,
     )
+
+
+@router.delete("/{server_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_server(
+    server_id: uuid.UUID,
+    current_user: User = Depends(require_roles("admin")),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    result = await db.execute(select(Server).where(Server.id == server_id))
+    server = result.scalar_one_or_none()
+    if server is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Server not found")
+
+    slug = server.slug
+    opaque_alias = server.opaque_alias
+
+    await db.execute(delete(ServerMetric).where(ServerMetric.server_id == server.id))
+    await db.execute(delete(ServerOutageWindow).where(ServerOutageWindow.server_id == server.id))
+    await db.execute(delete(ServerResourceMax).where(ServerResourceMax.server_id == server.id))
+    await db.delete(server)
+
+    await record_audit_log(
+        db,
+        actor_user_id=current_user.id,
+        actor_role=current_user.role,
+        action="server.deleted",
+        target_type="server",
+        target_id=str(server_id),
+        details={"slug": slug, "opaque_alias": opaque_alias},
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

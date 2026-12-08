@@ -30,6 +30,7 @@ PLACEHOLDER_TOKEN="agk_REPLACE_WITH_ONE_TIME_PROVISIONED_TOKEN"
 
 SYNC_ONLY=0
 PROVISION_FROM_ENV=0
+UNINSTALL_ONLY=0
 
 if [[ -t 1 ]]; then
   C_RESET=$'\033[0m'
@@ -63,6 +64,8 @@ Options:
   --sync-env            Sync AINGUARD_* credentials from local .env to ${AGENT_ENV_FILE}
                         (mode 0600, owner ${AGENT_USER}), restart ainguard-agent if present,
                         and print the Main Panel connection summary without prompting.
+  --uninstall           Completely remove ainguard-agent service, /opt/ainguard-agent,
+                        /etc/ainguard/agent.env, and the ainguard-agent system user.
   --help                Show this help message.
 EOF
 }
@@ -76,6 +79,10 @@ parse_args() {
         ;;
       --sync-env)
         SYNC_ONLY=1
+        shift
+        ;;
+      --uninstall)
+        UNINSTALL_ONLY=1
         shift
         ;;
       -h|--help)
@@ -162,7 +169,7 @@ set_env_raw() {
     chmod 600 "$file"
   fi
 
-  KEY="$key" VAL="$raw_value" awk '
+  if KEY="$key" VAL="$raw_value" awk '
     BEGIN { updated = 0 }
     {
       if ($0 !~ /^[[:space:]]*#/) {
@@ -188,11 +195,14 @@ set_env_raw() {
         print ENVIRON["KEY"] "=" ENVIRON["VAL"]
       }
     }
-  ' "$file" > "$tmp_file"
-
-  chmod 600 "$tmp_file"
-  mv -f "$tmp_file" "$file"
-  chmod 600 "$file"
+  ' "$file" > "$tmp_file"; then
+    chmod 600 "$tmp_file"
+    mv -f "$tmp_file" "$file"
+    chmod 600 "$file"
+  else
+    rm -f "$tmp_file"
+    return 1
+  fi
 }
 
 generate_hex_bytes() {
@@ -287,11 +297,30 @@ resolve_project_dir() {
 
   if [[ -d "./${DEFAULT_CLONE_DIR}/agent/ainguard_agent" ]]; then
     PROJECT_DIR="$(cd "./${DEFAULT_CLONE_DIR}" && pwd)"
+    if command -v git >/dev/null 2>&1; then
+      git -C "$PROJECT_DIR" fetch origin main >/dev/null 2>&1 && git -C "$PROJECT_DIR" reset --hard origin/main >/dev/null 2>&1 || true
+    fi
     return
   fi
 
   if ! command -v git >/dev/null 2>&1; then
-    die "Agent source not found locally and 'git' is not installed to clone ${REPO_URL}."
+    info "'git' not found; installing git automatically..."
+    if command -v apt-get >/dev/null 2>&1; then
+      run_priv env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+      run_priv env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git ca-certificates curl
+    elif command -v dnf >/dev/null 2>&1; then
+      run_priv dnf install -y -q git ca-certificates curl
+    elif command -v yum >/dev/null 2>&1; then
+      run_priv yum install -y -q git ca-certificates curl
+    elif command -v pacman >/dev/null 2>&1; then
+      run_priv pacman -S --noconfirm git ca-certificates curl
+    else
+      die "Agent source not found locally and 'git' is not installed to clone ${REPO_URL}."
+    fi
+  fi
+
+  if [[ -d "$DEFAULT_CLONE_DIR" && ! -d "${DEFAULT_CLONE_DIR}/agent/ainguard_agent" ]]; then
+    rm -rf "$DEFAULT_CLONE_DIR"
   fi
 
   info "Cloning AI Network Guardian repository into ./${DEFAULT_CLONE_DIR} ..."
@@ -430,68 +459,89 @@ prompt_node_configuration() {
     esac
   fi
 
-  # 5. Server ID (UUID from Main Panel or auto-generated)
-  local default_id="${existing_id:-$(generate_uuid_v4)}"
-  local input_id=""
-  while true; do
-    read -r -p "Node Server UUID (from Main Panel, or Enter for [${default_id}]): " input_id || die "Input aborted."
-    input_id="${input_id:-$default_id}"
-    input_id="$(printf '%s' "$input_id" | tr 'A-F' 'a-f')"
-    input_id="${input_id#"${input_id%%[![:space:]]*}"}"
-    input_id="${input_id%"${input_id##*[![:space:]]}"}"
-    if [[ ! "$input_id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
-      warn "AINGUARD_SERVER_ID must be a valid UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)."
-      continue
-    fi
-    break
-  done
+auto_register_on_remote_panel() {
+  local api_base="$1"
+  local admin_u="$2"
+  local admin_p="$3"
+  local node_slug="$4"
+  local node_ip="$5"
+  local vpn_stack="$6"
+  local services_csv="$7"
 
-  # 6. Agent Token (hidden input; paste agk_... from Main Panel or press Enter to keep/generate)
-  local input_token="" confirm_token=""
-  while true; do
-    if [[ -n "$existing_token" ]]; then
-      read -r -s -p "Agent Token (paste agk_... from Main Panel, or Enter to keep existing): " input_token || { printf '\n'; die "Input aborted."; }
-      printf '\n'
-      if [[ -z "$input_token" ]]; then
-        input_token="$existing_token"
-        break
-      fi
-    else
-      read -r -s -p "Agent Token (paste agk_... from Main Panel, or Enter to generate): " input_token || { printf '\n'; die "Input aborted."; }
-      printf '\n'
-      if [[ -z "$input_token" ]]; then
-        input_token="agk_$(generate_hex_bytes 24)"
-        info "Generated new cryptographic AINGUARD_AGENT_TOKEN."
-        break
-      fi
-    fi
+  ensure_python_venv_support >/dev/null 2>&1 || true
 
-    if (( ${#input_token} < 16 )); then
-      warn "AINGUARD_AGENT_TOKEN must be at least 16 characters."
-      continue
-    fi
+  API_BASE="$api_base" \
+  ADMIN_U="$admin_u" \
+  ADMIN_P="$admin_p" \
+  NODE_SLUG="$node_slug" \
+  NODE_IP="$node_ip" \
+  VPN_STACK="$vpn_stack" \
+  SERVICES_CSV="$services_csv" \
+  python3 - <<'PY'
+import http.cookiejar, json, os, ssl, sys, urllib.error, urllib.request
 
-    read -r -s -p "Confirm Agent Token: " confirm_token || { printf '\n'; die "Input aborted."; }
-    printf '\n'
-    if [[ "$input_token" != "$confirm_token" ]]; then
-      warn "Agent tokens do not match. Please try again."
-      continue
-    fi
-    break
-  done
+api_base = os.environ["API_BASE"].rstrip("/")
+admin_u = os.environ["ADMIN_U"]
+admin_p = os.environ["ADMIN_P"]
+slug = os.environ["NODE_SLUG"]
+node_ip = os.environ["NODE_IP"]
+vpn_stack = os.environ["VPN_STACK"]
+services = [s.strip() for s in os.environ.get("SERVICES_CSV", "").split(",") if s.strip()]
 
-  # 7. Allowed Ports & Allowed Systemd Services
-  local input_ports=""
-  while true; do
-    read -r -p "Monitored service ports (aggregate socket counts only) [${existing_ports}]: " input_ports || die "Input aborted."
-    input_ports="${input_ports:-$existing_ports}"
-    input_ports="${input_ports//[[:space:]]/}"
-    if [[ -z "$input_ports" || "$input_ports" =~ ^[0-9]+(,[0-9]+){0,19}$ ]]; then
-      break
-    fi
-    warn "Enter up to 20 comma-separated port numbers (e.g., 443,8443)."
-  done
+ctx = ssl.create_default_context()
+ctx.check_hostname = False
+ctx.verify_mode = ssl.CERT_NONE
+cj = http.cookiejar.CookieJar()
+opener = urllib.request.build_opener(
+    urllib.request.HTTPCookieProcessor(cj),
+    urllib.request.HTTPSHandler(context=ctx),
+)
 
+def req_json(method, path, body=None, extra_headers=None):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    headers = {"Accept": "application/json", "Origin": api_base}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    if extra_headers:
+        headers.update(extra_headers)
+    r = urllib.request.Request(f"{api_base}{path}", data=data, headers=headers, method=method)
+    with opener.open(r, timeout=15) as resp:
+        raw = resp.read().decode("utf-8")
+        return resp.status, (json.loads(raw) if raw else {})
+
+try:
+    _, login_data = req_json("POST", "/api/v1/auth/login", {"username": admin_u, "password": admin_p})
+    csrf_hdr = {"X-CSRF-Token": login_data["csrf_token"]}
+    payload = {
+        "slug": slug,
+        "display_name": f"Node {slug}",
+        "endpoint_host": node_ip,
+        "region": "eu",
+        "vpn_type": vpn_stack,
+        "allowed_services": services,
+        "collection_interval_sec": 10,
+    }
+    try:
+        _, created = req_json("POST", "/api/v1/servers", payload, csrf_hdr)
+        print(f"{created['server']['id']}|{created['agent_token']}")
+        sys.exit(0)
+    except urllib.error.HTTPError as e:
+        if e.code != 409:
+            raise
+        _, servers = req_json("GET", "/api/v1/servers")
+        for srv in servers:
+            if srv.get("slug") == slug:
+                _, rotated = req_json("POST", f"/api/v1/servers/{srv['id']}/rotate-secret", {}, csrf_hdr)
+                print(f"{rotated['server']['id']}|{rotated['agent_token']}")
+                sys.exit(0)
+        raise RuntimeError(f"Slug {slug} reported 409 but was not found")
+except Exception as exc:
+    sys.stderr.write(f"Panel API registration error: {exc}\n")
+    sys.exit(1)
+PY
+}
+
+  # 5. Allowed Systemd Services
   local input_services=""
   while true; do
     read -r -p "Allowlisted systemd units (comma-separated) [${existing_services}]: " input_services || die "Input aborted."
@@ -500,8 +550,58 @@ prompt_node_configuration() {
     if [[ -z "$input_services" || "$input_services" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,62}(,[a-zA-Z0-9][a-zA-Z0-9_.@-]{0,62}){0,19}$ ]]; then
       break
     fi
-    warn "Enter valid systemd unit names separated by commas (e.g., xray,nginx)."
+    warn "Enter valid systemd unit names separated by commas (e.g., xray,nginx or ssh)."
   done
+
+  # 6. Server UUID & Agent Token (paste from Panel UI OR press Enter to auto-register with Admin login!)
+  local input_id="" input_token=""
+  while true; do
+    read -r -p "Node Server UUID (paste from Panel, OR press Enter to auto-register): " input_id || die "Input aborted."
+    input_id="${input_id//[[:space:]]/}"
+    if [[ -z "$input_id" ]]; then
+      printf '\n%s--- Main Panel Admin Login (Automatic Node Registration) ---%s\n' "$C_BOLD" "$C_RESET"
+      local panel_admin_u="" panel_admin_p="" reg_res=""
+      read -r -p "Main Panel Admin Username: " panel_admin_u || die "Input aborted."
+      read -r -s -p "Main Panel Admin Password: " panel_admin_p || { printf '\n'; die "Input aborted."; }
+      printf '\n'
+      info "Registering node '${input_slug}' on ${input_url} ..."
+      if reg_res="$(auto_register_on_remote_panel "$input_url" "$panel_admin_u" "$panel_admin_p" "$input_slug" "$input_ip" "$input_vpn" "$input_services")"; then
+        input_id="${reg_res%%|*}"
+        input_token="${reg_res#*|}"
+        ok "Auto-registered node '${input_slug}' on Main Panel (Server ID: ${input_id})."
+        break
+      else
+        warn "Auto-registration failed. Check Panel URL / Admin credentials, or paste UUID from Panel UI."
+        continue
+      fi
+    fi
+
+    input_id="$(printf '%s' "$input_id" | tr 'A-F' 'a-f')"
+    if [[ ! "$input_id" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+      warn "AINGUARD_SERVER_ID must be a valid UUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx), or press Enter to auto-register."
+      continue
+    fi
+
+    while true; do
+      if [[ -n "$existing_token" ]]; then
+        read -r -s -p "Agent Token (paste agk_... from Main Panel, or Enter to keep existing): " input_token || { printf '\n'; die "Input aborted."; }
+        printf '\n'
+        input_token="${input_token:-$existing_token}"
+      else
+        read -r -s -p "Agent Token (paste agk_... from Main Panel): " input_token || { printf '\n'; die "Input aborted."; }
+        printf '\n'
+      fi
+      input_token="${input_token//[[:space:]]/}"
+      if (( ${#input_token} < 16 )); then
+        warn "AINGUARD_AGENT_TOKEN must be at least 16 characters."
+        continue
+      fi
+      break
+    done
+    break
+  done
+
+  local input_ports="${existing_ports:-443,8443}"
 
   CFG_BACKEND_URL="$input_url"
   CFG_NODE_SLUG="$input_slug"
@@ -572,7 +672,21 @@ ensure_unprivileged_user() {
 
 ensure_python_venv_support() {
   if ! command -v python3 >/dev/null 2>&1; then
-    die "'python3' (3.11+) is required to install ainguard-agent."
+    info "'python3' not found; installing python3 automatically..."
+    if command -v apt-get >/dev/null 2>&1; then
+      run_priv env DEBIAN_FRONTEND=noninteractive apt-get update -qq
+      run_priv env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 python3-venv
+    elif command -v dnf >/dev/null 2>&1; then
+      run_priv dnf install -y -q python3
+    elif command -v yum >/dev/null 2>&1; then
+      run_priv yum install -y -q python3
+    elif command -v pacman >/dev/null 2>&1; then
+      run_priv pacman -S --noconfirm python
+    fi
+  fi
+
+  if ! command -v python3 >/dev/null 2>&1; then
+    die "'python3' (3.10+) is required to install ainguard-agent."
   fi
 
   if python3 -c "import venv, ensurepip" >/dev/null 2>&1; then
@@ -760,8 +874,40 @@ print_connection_summary() {
   printf '%s============================================================================%s\n' "$C_GREEN" "$C_RESET"
 }
 
+uninstall_node_agent() {
+  info "Stopping and removing ainguard-agent service..."
+  if command -v systemctl >/dev/null 2>&1; then
+    run_priv systemctl stop ainguard-agent.service 2>/dev/null || true
+    run_priv systemctl disable ainguard-agent.service 2>/dev/null || true
+    run_priv rm -f "$SYSTEMD_UNIT_PATH" /lib/systemd/system/ainguard-agent.service /usr/lib/systemd/system/ainguard-agent.service
+    run_priv systemctl daemon-reload 2>/dev/null || true
+    run_priv systemctl reset-failed 2>/dev/null || true
+  fi
+
+  info "Removing agent runtime files (${AGENT_OPT_DIR}, ${AGENT_ENV_FILE})..."
+  run_priv rm -rf "$AGENT_OPT_DIR"
+  run_priv rm -f "$AGENT_ENV_FILE"
+  run_priv rmdir /etc/ainguard 2>/dev/null || true
+
+  if id -u "$AGENT_USER" >/dev/null 2>&1; then
+    info "Removing unprivileged user '${AGENT_USER}'..."
+    if command -v userdel >/dev/null 2>&1; then
+      run_priv userdel "$AGENT_USER" 2>/dev/null || true
+    elif command -v deluser >/dev/null 2>&1; then
+      run_priv deluser --system "$AGENT_USER" 2>/dev/null || true
+    fi
+  fi
+
+  ok "Monitoring agent (ainguard-agent) completely uninstalled."
+}
+
 main() {
   parse_args "$@"
+  if (( UNINSTALL_ONLY == 1 )); then
+    uninstall_node_agent
+    exit 0
+  fi
+
   printf '\n%s🛰️  AI Network Guardian — One-Click Node Installer%s\n\n' "$C_BOLD" "$C_RESET"
 
   resolve_project_dir

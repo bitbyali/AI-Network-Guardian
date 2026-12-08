@@ -4,6 +4,31 @@ services:
     container_name: ainguard-timescaledb
     restart: unless-stopped
     user: postgres
+    mem_limit: 192m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - wal_buffers=1MB
+      - -c
+      - max_connections=25
+      - -c
+      - max_worker_processes=4
+      - -c
+      - max_parallel_workers=1
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - timescaledb.max_background_workers=2
+      - -c
+      - timescaledb.telemetry_level=off
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-ainguard}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
@@ -15,9 +40,10 @@ services:
       - data_internal
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U ${POSTGRES_USER:-ainguard} -d ${POSTGRES_DB:-ainguard}"]
-      interval: 5s
+      interval: 60s
       timeout: 5s
-      retries: 12
+      start_period: 10s
+      retries: 5
     security_opt:
       - no-new-privileges:true
 
@@ -26,10 +52,19 @@ services:
     container_name: ainguard-redis
     restart: unless-stopped
     user: redis
+    mem_limit: 48m
     command:
       - redis-server
       - --appendonly
       - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - ""
+      - --maxmemory
+      - 32mb
+      - --maxmemory-policy
+      - volatile-ttl
       - --requirepass
       - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     volumes:
@@ -38,9 +73,10 @@ services:
       - data_internal
     healthcheck:
       test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
-      interval: 5s
+      interval: 60s
       timeout: 5s
-      retries: 10
+      start_period: 5s
+      retries: 5
     security_opt:
       - no-new-privileges:true
 
@@ -81,6 +117,7 @@ services:
       dockerfile: backend/Dockerfile
     container_name: ainguard-backend
     restart: unless-stopped
+    mem_limit: 160m
     env_file:
       - .env
     environment:
@@ -105,11 +142,12 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)",
+          "import socket; s=socket.create_connection(('127.0.0.1', 8000), 2); s.close()",
         ]
-      interval: 10s
+      interval: 60s
       timeout: 5s
-      retries: 6
+      start_period: 10s
+      retries: 4
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -123,6 +161,7 @@ services:
       dockerfile: frontend/Dockerfile
     container_name: ainguard-frontend
     restart: unless-stopped
+    mem_limit: 32m
     networks:
       - edge_internal
     security_opt:
@@ -132,6 +171,7 @@ services:
     image: nginxinc/nginx-unprivileged:1.27-alpine
     container_name: ainguard-nginx
     restart: unless-stopped
+    mem_limit: 48m
     ports:
       # Sole host-exposed entrypoint (loopback-bound by default; configurable via NGINX_BIND_ADDR)
       - "${NGINX_BIND_ADDR:-127.0.0.1}:${NGINX_HTTP_PORT:-8080}:8080"
@@ -146,10 +186,11 @@ services:
     networks:
       - edge_internal
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/v1/health || exit 1"]
-      interval: 10s
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/nginx-health || exit 1"]
+      interval: 60s
       timeout: 5s
-      retries: 6
+      start_period: 5s
+      retries: 4
     security_opt:
       - no-new-privileges:true
 

@@ -30,7 +30,7 @@ async def stream_live_events(
             while True:
                 if await request.is_disconnected():
                     break
-                msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=5.0)
+                msg = await pubsub.get_message(ignore_subscribe_messages=True, timeout=15.0)
                 if msg and msg.get("data"):
                     raw_data = str(msg["data"])
                     sse_event = "telemetry"
@@ -43,7 +43,7 @@ async def stream_live_events(
                     yield f"event: {sse_event}\ndata: {raw_data}\n\n"
                 else:
                     yield ": keepalive\n\n"
-                await asyncio.sleep(0.05)
+                    await asyncio.sleep(0.25)
         finally:
             await pubsub.unsubscribe(settings.REDIS_SSE_CHANNEL)
             await pubsub.aclose()

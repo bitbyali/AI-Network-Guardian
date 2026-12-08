@@ -46,7 +46,7 @@ async def _query_single_unit(
         if raw_state in _VALID_STATES:
             return raw_state  # type: ignore[return-value]
         return "unknown"
-    except TimeoutError:
+    except (asyncio.TimeoutError, TimeoutError):
         proc.kill()
         await proc.wait()
         return "unknown"

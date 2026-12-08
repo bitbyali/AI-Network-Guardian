@@ -1,4 +1,4 @@
-import { BarChart3, KeyRound, Plus } from "lucide-react";
+import { BarChart3, KeyRound, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -8,6 +8,7 @@ import { SecretVaultModal } from "../components/ui/SecretVaultModal";
 import { StatusBadge, SyntheticNodeBadge } from "../components/ui/StatusBadge";
 import { useAuth } from "../hooks/useAuth";
 import {
+  useDeleteServer,
   useRegisterServer,
   useRotateServerSecret,
   useServersList,
@@ -35,6 +36,7 @@ interface ServerMetricCardProps {
   liveEvent: LiveTelemetryEvent | null;
   isAdmin: boolean;
   onRotate?: (serverId: string) => Promise<void> | void;
+  onDeleteRequest?: (server: ServerRecord) => void;
 }
 
 export function ServerMetricCard({
@@ -42,6 +44,7 @@ export function ServerMetricCard({
   liveEvent,
   isAdmin,
   onRotate,
+  onDeleteRequest,
 }: ServerMetricCardProps) {
   const { t } = useTranslation();
   const hourly = useServerMetrics(server.id, "5m", 60);
@@ -153,7 +156,7 @@ export function ServerMetricCard({
         </div>
       </div>
 
-      <div className="mt-auto flex items-center justify-between gap-2">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
         <Link
           to={`/servers/${server.id}`}
           className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-obsidian-850 px-2.5 py-1.5 text-xs text-slate-200 hover:border-gold-400/40 hover:text-gold-400"
@@ -161,15 +164,30 @@ export function ServerMetricCard({
           <BarChart3 className="h-3.5 w-3.5" />
           {t("servers.inspect")}
         </Link>
-        {isAdmin && onRotate ? (
-          <button
-            type="button"
-            onClick={() => void onRotate(server.id)}
-            className="inline-flex items-center gap-1 rounded-lg border border-gold-400/30 bg-gold-500/10 px-2.5 py-1.5 text-xs text-gold-400 hover:bg-gold-500/20"
-          >
-            <KeyRound className="h-3.5 w-3.5" />
-            {t("servers.rotateSecret")}
-          </button>
+        {isAdmin ? (
+          <div className="flex items-center gap-1.5">
+            {onRotate ? (
+              <button
+                type="button"
+                onClick={() => void onRotate(server.id)}
+                className="inline-flex items-center gap-1 rounded-lg border border-gold-400/30 bg-gold-500/10 px-2.5 py-1.5 text-xs text-gold-400 hover:bg-gold-500/20"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {t("servers.rotateSecret")}
+              </button>
+            ) : null}
+            {onDeleteRequest ? (
+              <button
+                type="button"
+                onClick={() => onDeleteRequest(server)}
+                title={t("servers.deleteNode")}
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-1.5 text-xs text-rose-300 hover:bg-rose-500/20"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t("servers.deleteBtnShort")}
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </LuxuryCard>
@@ -183,9 +201,11 @@ export function ServersPage() {
   const { latestByServer } = useLiveTelemetry();
   const registerMutation = useRegisterServer();
   const rotateMutation = useRotateServerSecret();
+  const deleteMutation = useDeleteServer();
 
   const [showModal, setShowModal] = useState(false);
   const [provisioned, setProvisioned] = useState<ServerProvisionedResponse | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ServerRecord | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [displayName, setDisplayName] = useState("");
@@ -228,6 +248,12 @@ export function ServersPage() {
     setProvisioned(rotated);
   };
 
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    await deleteMutation.mutateAsync(deleteTarget.id);
+    setDeleteTarget(null);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -261,6 +287,7 @@ export function ServersPage() {
               liveEvent={latestByServer[srv.id] ?? null}
               isAdmin={isAdmin}
               onRotate={handleRotate}
+              onDeleteRequest={setDeleteTarget}
             />
           ))}
         </div>
@@ -379,6 +406,45 @@ export function ServersPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {deleteTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-rose-500/30 bg-obsidian-900 p-6 shadow-luxury">
+            <h3 className="text-base font-semibold text-slate-100">
+              {t("servers.deleteConfirmTitle")}
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-300">
+              {t("servers.deleteConfirmBody", {
+                name: deleteTarget.display_name,
+                slug: deleteTarget.slug,
+              })}
+            </p>
+            <div className="mt-3 rounded-xl border border-white/10 bg-obsidian-950 p-2.5">
+              <p className="mb-1 text-[10px] text-slate-400">{t("servers.uninstallAgentHint")}</p>
+              <code dir="ltr" className="block overflow-x-auto font-mono text-[10px] text-amber-300">
+                sudo /opt/ainguard-agent/... or: bash install.sh (Option 5)
+              </code>
+            </div>
+            <div className="mt-5 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-white/10 px-4 py-2 text-slate-300 hover:bg-white/5"
+              >
+                {t("servers.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={deleteMutation.isPending}
+                onClick={() => void handleConfirmDelete()}
+                className="rounded-xl bg-rose-500 px-4 py-2 font-semibold text-white hover:bg-rose-400 disabled:opacity-60"
+              >
+                {t("servers.confirmDeleteBtn")}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

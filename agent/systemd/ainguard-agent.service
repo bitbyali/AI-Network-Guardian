@@ -9,9 +9,14 @@ Type=simple
 User=ainguard-agent
 Group=ainguard-agent
 EnvironmentFile=/etc/ainguard/agent.env
+Environment=PYTHONOPTIMIZE=1
+Environment=MALLOC_ARENA_MAX=2
+Environment=MALLOC_TRIM_THRESHOLD_=65536
 ExecStart=/opt/ainguard-agent/venv/bin/ainguard-agent --env-file /etc/ainguard/agent.env
 Restart=always
 RestartSec=5
+Nice=10
+CPUQuota=15%
 
 # --- Tier-0 Systemd Sandboxing & Least-Privilege Hardening ---
 NoNewPrivileges=true
@@ -29,7 +34,8 @@ RestrictSUIDSGID=true
 LockPersonality=true
 CapabilityBoundingSet=
 AmbientCapabilities=
-MemoryMax=128M
+MemoryHigh=48M
+MemoryMax=80M
 
 [Install]
 WantedBy=multi-user.target

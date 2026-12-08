@@ -251,14 +251,15 @@ async def _update_resource_maxima(
         "net_throughput_bps": (net_throughput, net_spike_threshold),
     }
 
-    for resource, (value, threshold_val) in resources.items():
-        res = await db.execute(
-            select(ServerResourceMax).where(
-                ServerResourceMax.server_id == server.id,
-                ServerResourceMax.resource == resource,
-            )
+    existing_rows = (
+        await db.execute(
+            select(ServerResourceMax).where(ServerResourceMax.server_id == server.id)
         )
-        existing = res.scalar_one_or_none()
+    ).scalars().all()
+    existing_by_resource = {row.resource: row for row in existing_rows}
+
+    for resource, (value, threshold_val) in resources.items():
+        existing = existing_by_resource.get(resource)
         crossed_now = threshold_val is not None and value >= threshold_val
         if existing is None:
             db.add(

@@ -84,6 +84,21 @@ export function useRotateServerSecret() {
   });
 }
 
+export function useDeleteServer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (serverId: string) =>
+      apiFetch<void>(`/api/v1/servers/${serverId}`, {
+        method: "DELETE",
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["servers"] });
+      void queryClient.invalidateQueries({ queryKey: ["fleet-metrics"] });
+      void queryClient.invalidateQueries({ queryKey: ["reports"] });
+    },
+  });
+}
+
 export function useFleetHealthReport() {
   return useQuery({
     queryKey: ["reports", "fleet-health"],

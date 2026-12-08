@@ -77,6 +77,15 @@ async def test_login_sets_httponly_cookies_and_csrf_enforced(
     assert created["agent_token"].startswith("agk_")
     assert created["server"]["opaque_alias"].startswith("node-eu-")
 
+    # Admin can delete an unwanted node (204 No Content)
+    del_resp = await client.delete(
+        f"/api/v1/servers/{created['server']['id']}",
+        headers={settings.CSRF_HEADER_NAME: csrf_token},
+    )
+    assert del_resp.status_code == 204
+    gone_resp = await client.get(f"/api/v1/servers/{created['server']['id']}")
+    assert gone_resp.status_code == 404
+
 
 async def test_rbac_blocks_viewer_from_creating_server(
     client: AsyncClient, test_users: dict[str, tuple[str, str]]

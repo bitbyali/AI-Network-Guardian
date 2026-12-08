@@ -1,3 +1,5 @@
+import ctypes
+import gc
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -27,6 +29,11 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 # Precomputed dummy Argon2id hash to equalize login timing when username does not exist
 _DUMMY_ARGON2_HASH = hash_password("DummyTimingEqualizer#2026!")
+gc.collect()
+try:
+    ctypes.CDLL("libc.so.6").malloc_trim(0)
+except Exception:
+    pass
 
 
 @router.post("/login", response_model=AuthSessionResponse)

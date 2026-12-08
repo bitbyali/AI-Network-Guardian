@@ -29,7 +29,7 @@ async def _single_tcp_connect_ms(host: str, port: int, timeout_sec: float) -> fl
         )
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         return max(0.0, elapsed_ms)
-    except (TimeoutError, OSError):
+    except (asyncio.TimeoutError, TimeoutError, OSError):
         return None
     finally:
         if writer is not None:
@@ -102,5 +102,5 @@ async def measure_dns_latency_ms(
     try:
         await resolver.resolve(safe_qname, "A")
         return round(max(0.0, (time.perf_counter() - start) * 1000.0), 2)
-    except (dns.exception.DNSException, TimeoutError, OSError):
+    except (dns.exception.DNSException, asyncio.TimeoutError, TimeoutError, OSError):
         return None

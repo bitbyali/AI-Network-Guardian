@@ -166,6 +166,7 @@ All endpoints are served under `/api/v1`:
 | `POST /api/v1/servers` | Provision new node & return one-time `agk_` token | RBAC (`admin`) + CSRF |
 | `GET /api/v1/servers/{server_id}` | Inspect single node metadata | RBAC (`admin`, `operator`, `viewer`) |
 | `POST /api/v1/servers/{server_id}/rotate-secret` | Rotate node HMAC token atomically | RBAC (`admin`) + CSRF |
+| `DELETE /api/v1/servers/{server_id}` | Permanently remove node & its stored telemetry | RBAC (`admin`) + CSRF |
 | `GET /api/v1/servers/fleet/metrics` | Fleet-wide aggregated historical series (up to 30 days) | RBAC (`admin`, `operator`, `viewer`) |
 | `GET /api/v1/servers/{server_id}/metrics` | Per-server `time_bucket` series (`10s`..`1d`, up to 30 days) | RBAC (`admin`, `operator`, `viewer`) |
 | `POST /api/v1/ingest/metrics` | Zero-Log agent telemetry ingestion (`202 Accepted`) | Agent `HMAC-SHA256` |
@@ -205,14 +206,15 @@ The interactive manager provides:
 1. **Install Fresh Panel:** Installs Docker & Compose if missing, asks for **Domain (HTTPS)** or **IP (HTTP)** access, configures admin credentials and 256-bit cryptographic secrets in `.env` (`chmod 600`), runs database migrations, optionally provisions Let's Encrypt SSL via Certbot (staged for unprivileged Nginx `UID 101`), and optionally auto-registers & installs the local monitoring agent.
 2. **Update Existing Panel:** Pulls latest repository changes and rebuilds containers **without** deleting database volumes.
 3. **Certificate Settings (SSL / Certbot):** Issue, renew, or switch domains with zero-downtime webroot/standalone support.
-4. **Install Monitoring Agent (Node):** Auto-registers the node against the local Panel API (or accepts a UUID + `agk_` token from a remote panel) and deploys the hardened `ainguard-agent.service`.
+4. **Install Monitoring Agent (Node):** Runs lightweight agent setup **without** requiring Docker on VPN nodes; supports automatic node registration via Panel Admin login or manual UUID + `agk_` token entry.
+5. **Complete Uninstall:** Cleanly removes the Monitoring Agent, Main Panel containers/volumes/images, SSL certs, project directory, and optionally host Docker/Certbot packages.
 
 ## Option B — Standalone Node Agent Deployment (Remote VPN / PasarGuard Servers)
 
 On any remote Linux / PasarGuard / Xray / WireGuard / OpenVPN server:
 
 ```bash
-sudo bash <(curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh)
+curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh -o install-node.sh && sudo bash install-node.sh
 ```
 
 1. In the Main Panel, open **Monitored Nodes → Register Node** to obtain the **Server UUID** and one-time **`agk_...` Agent Token**.

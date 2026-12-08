@@ -99,7 +99,7 @@ class MonitoringAgent:
                         self._stop_event.wait(),
                         timeout=self._config.collection_interval_sec,
                     )
-                except TimeoutError:
+                except (asyncio.TimeoutError, TimeoutError):
                     continue
         finally:
             await self._transport.flush_cycle()

@@ -14,8 +14,8 @@ from fastapi import Response
 
 from app.core.config import get_settings
 
-# OWASP-aligned Argon2id parameters
-_ph = PasswordHasher(time_cost=3, memory_cost=65536, parallelism=4)
+# OWASP 2024 Argon2id profile (19 MiB, t=2, p=1) — strong resistance with low VPS RAM overhead
+_ph = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 
 
 def hash_password(plain_password: str) -> str:
