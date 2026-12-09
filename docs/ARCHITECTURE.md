@@ -19,3 +19,22 @@
   - `server_outage_windows`: Start/resolve timestamps, duration in seconds, and severity (`offline`, `degraded`) for every node outage window.
   - `server_resource_max`: Peak `cpu_pct`, `ram_pct`, `disk_pct`, and `net_throughput_bps` per node alongside threshold-crossing timestamps (`90%` compute/storage and `1.5x` rolling 60m throughput spike).
   - `audit_logs`: Append-only security audit trail protected by PostgreSQL trigger `trg_audit_logs_immutable`.
+
+---
+
+## 3. Analytical SLA & Multi-Format Reporting Engine
+
+- **Windowed Analytical Summary (`GET /api/v1/reports/summary`):** Computes window-scoped (`1h` to `30d`, optionally filtered by `server_id`) SLA uptime percentages, exact integrated downloaded/uploaded/total traffic volume (`SUM(net_rx_bps) * collection_interval_sec`), mean & peak compute/memory/disk load, clipped outage downtime (including active ongoing incidents), and plain-language health grading (`healthy`, `warning`, `critical`, `idle`).
+- **Multi-Format Exports (`frontend/src/lib/reportExporters.ts`):**
+  - **Excel (`.xlsx`):** Lazy-loaded `write-excel-file/browser` chunk generating 4-sheet workbooks (`Executive Summary`, `Servers Performance`, `Outages`, `Time Series`) with native `rightToLeft` worksheet orientation in Persian mode.
+  - **CSV (`.csv`):** UTF-8 BOM-prefixed spreadsheet export for clean Unicode rendering in Excel.
+  - **Print / PDF:** Dedicated `@media print` stylesheet producing vector-font executive reports.
+  - **Telegram Integration:** Dual human-readable emoji summary and structured Bot JSON endpoints (`/api/v1/reports/telegram/*`).
+
+---
+
+## 4. Low-Footprint Production Tuning
+
+- **PostgreSQL / TimescaleDB:** `shared_buffers=32MB`, `work_mem=2MB`, `max_connections=25`, `max_worker_processes=4`, `timescaledb.telemetry_level=off`, paired with SQLAlchemy async `pool_size=2, max_overflow=4` (~`38 MiB` container RSS).
+- **Redis 7:** `--maxmemory 32mb --maxmemory-policy volatile-ttl --save ""` (~`6.4 MiB` RSS).
+- **FastAPI Backend & Agent:** OWASP Argon2id profile (`m=19456, t=2, p=1`) with `gc.collect()` + `malloc_trim(0)`, `PYTHONOPTIMIZE=1`, `MALLOC_ARENA_MAX=2`, and 60s lightweight socket/HTTP healthchecks (~`123 MiB` combined 5-container stack RSS).

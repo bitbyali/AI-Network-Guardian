@@ -12,21 +12,26 @@ When installing the panel via `scripts/install.sh` (or selecting option **4. Ins
 
 ## Option 2 — Interactive One-Click Remote Node Installer (`scripts/install-node.sh`)
 
-On any remote Linux / PasarGuard / Xray / WireGuard / OpenVPN server:
-
-1. Sign in to the Main Panel as `admin` and open **Monitored Nodes → Register Node**.
-2. Enter Display Name, unique Slug (e.g., `de-fra-vpn-01`), Endpoint IP/FQDN, VPN Stack, and Allowlisted Systemd Units (e.g., `xray,nginx` or `ssh`).
-3. Copy the **Server UUID** and one-time **`agk_...` Agent Token**.
-4. Run on the target node:
+On any remote Linux / PasarGuard / Xray / WireGuard / OpenVPN server (no Docker required on monitored nodes):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh -o install-node.sh && sudo bash install-node.sh
 ```
 
+You can pair the node in **two ways**:
+1. **Automatic Remote Registration (Fastest):** Enter your Main Panel URL (`https://your-panel-domain.com`) and Node Slug, then press **`Enter`** on **Server UUID**. The script prompts for your Main Panel Admin username and password, provisions the node over HTTPS automatically, writes `/etc/ainguard/agent.env` (`chmod 0600`), and starts `ainguard-agent.service`.
+2. **Manual Token Paste:** In the Main Panel, open **Monitored Nodes → Register Node**, copy the **Server UUID** and one-time **`agk_...` Agent Token**, and paste them when prompted.
+
 To update credentials later inside `.env` and apply them to `/etc/ainguard/agent.env`:
 
 ```bash
 sudo ./scripts/install-node.sh --sync-env
+```
+
+To completely remove the agent service, `/opt/ainguard-agent`, `/etc/ainguard/agent.env`, and the `ainguard-agent` system user from a node:
+
+```bash
+sudo bash install-node.sh --uninstall
 ```
 
 ---

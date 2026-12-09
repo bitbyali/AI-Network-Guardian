@@ -81,7 +81,8 @@
 - **Live SSE Streaming:** Instant metric updates streamed via Redis Pub/Sub and unbuffered Nginx Server-Sent Events (`/api/v1/stream/events`).
 - **TimescaleDB Hypertable Analytics:** Multi-resolution `time_bucket` aggregation (`10s`, `1m`, `5m`, `1h`, `6h`, `1d`), hourly/daily/30-day node throughput summaries, automated `7-day` columnar compression, and **`30-day` full metric retention** on the main server.
 - **Automated Outage Windows & Resource Maxima:** Background heartbeat watchdog automatically records node downtime intervals (`server_outage_windows`) and tracks per-server peak utilization (`server_resource_max`) with `90%` compute/storage thresholds and `1.5x` rolling 60-minute network spike detection.
-- **Telegram-Ready Reporting API:** Structured JSON endpoints (`/api/v1/reports/telegram/*`) and one-click JSON export in the dashboard for external bot integration.
+- **Analytical SLA Reports & Multi-Format Exports:** Windowed (`1h`, `24h`, `7d`, `30d`) and per-server analytical reporting (`/api/v1/reports/summary`) featuring plain-language executive insights, SLA uptime `%`, exact downloaded/uploaded/total traffic volume (`GB`/`TB`), interactive Recharts comparison & trend charts, 4-sheet **Excel (`.xlsx`)** workbooks (`write-excel-file`), **UTF-8 BOM CSV**, print-ready **PDF**, and dual **Human-Readable + Bot JSON Telegram** outputs.
+- **Ultra-Low Resource Footprint:** Tuned SQLAlchemy pooling, TimescaleDB/Redis memory profiles, OWASP Argon2id + `malloc_trim`, and lightweight 60s healthchecks keep the entire 5-container stack at **~`123 MiB` RAM** and `< 1.5%` CPU on a 2 GB VPS.
 
 **🌐 Native Bilingual UX & One-Click Deployment**
 - **Bilingual Dark-Luxury UI:** Seamless **English (`LTR`, Gregorian)** and **Persian (`RTL`, `Vazirmatn`, Solar Hijri Jalali)** interface with RTL-safe Recharts visualizations and responsive desktop/mobile navigation.
@@ -135,7 +136,7 @@ ai-network-guardian/
 │   │   ├── components/         # AppShell, MobileDrawer, TopBar, LuxuryCard, SecretVaultModal, RTL-safe charts
 │   │   ├── hooks/              # Cookie auth hook, live SSE telemetry hook, TanStack server/report queries
 │   │   ├── i18n/               # en.json, fa.json, Jalali/Gregorian date & bandwidth formatters
-│   │   ├── lib/                # Cookie+CSRF API client, RTL/LTR direction manager, TypeScript types
+│   │   ├── lib/                # Cookie+CSRF API client, Excel/CSV/Telegram exporters, RTL/LTR manager, TS types
 │   │   └── pages/              # LoginPage, OverviewPage, ServersPage, ServerDetailsPage, ReportsPage, SettingsPage
 │   ├── Dockerfile
 │   └── package.json
@@ -170,6 +171,7 @@ All endpoints are served under `/api/v1`:
 | `GET /api/v1/servers/fleet/metrics` | Fleet-wide aggregated historical series (up to 30 days) | RBAC (`admin`, `operator`, `viewer`) |
 | `GET /api/v1/servers/{server_id}/metrics` | Per-server `time_bucket` series (`10s`..`1d`, up to 30 days) | RBAC (`admin`, `operator`, `viewer`) |
 | `POST /api/v1/ingest/metrics` | Zero-Log agent telemetry ingestion (`202 Accepted`) | Agent `HMAC-SHA256` |
+| `GET /api/v1/reports/summary` | Windowed analytical SLA, traffic volume, CPU/RAM load & outage summary (up to 30d) | RBAC (`admin`, `operator`, `viewer`) |
 | `GET /api/v1/reports/outages` | Recorded node outage windows (`ongoing` / `resolved`) | RBAC (`admin`, `operator`, `viewer`) |
 | `GET /api/v1/reports/resource-maxima` | Per-node peak CPU, RAM, Disk & Network records | RBAC (`admin`, `operator`, `viewer`) |
 | `GET /api/v1/reports/telegram/fleet-health` | Complete fleet summary JSON for Telegram bots | RBAC (`admin`, `operator`, `viewer`) |
@@ -185,9 +187,9 @@ All endpoints are served under `/api/v1`:
 |------|-----------|--------------|
 | Login | `LoginPage.tsx` | Argon2id operator sign-in, instant `EN`/`FA` language switch, Zero-Log notice |
 | Command Overview | `OverviewPage.tsx` | Fleet counters, live aggregate throughput, real-time SSE chart & event feed, node matrix |
-| Monitored Nodes | `ServersPage.tsx` | Per-server CPU/RAM/Disk bars, live/hourly/daily throughput, node provisioning & key rotation |
-| Server Details | `ServerDetailsPage.tsx` | Multi-resolution (`10s`/`1m`/`5m`/`1h`) CPU/RAM & RX/TX charts, allowlisted systemd units |
-| Reports | `ReportsPage.tsx` | Outage window history, per-server peak resource cards, threshold indicators, Telegram JSON copy |
+| Monitored Nodes | `ServersPage.tsx` | Per-server CPU/RAM/Disk bars, live/hourly/daily/30d throughput, node provisioning, key rotation & node deletion |
+| Server Details | `ServerDetailsPage.tsx` | Multi-resolution (`15m`..`30d`) CPU/RAM/Disk & RX/TX charts, traffic volume, allowlisted systemd units |
+| Reports | `ReportsPage.tsx` | Time/server filters, plain-language insight, SLA %, traffic volume, comparison charts, Excel (`.xlsx`), CSV, PDF & Telegram exports |
 | Security Settings | `SettingsPage.tsx` | Operator RBAC profile, active Jalali/Gregorian timestamp preview, security invariants |
 
 ---
@@ -217,9 +219,9 @@ On any remote Linux / PasarGuard / Xray / WireGuard / OpenVPN server:
 curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh -o install-node.sh && sudo bash install-node.sh
 ```
 
-1. In the Main Panel, open **Monitored Nodes → Register Node** to obtain the **Server UUID** and one-time **`agk_...` Agent Token**.
-2. Enter the Main Panel URL, Node Slug, UUID, and Agent Token when prompted by `install-node.sh`.
-3. Verify live telemetry in the dashboard and check service health via `sudo systemctl status ainguard-agent`.
+1. Enter the Main Panel URL (`https://your-panel-domain.com`) and node slug when prompted.
+2. **Automatic Registration (Fastest):** Press `Enter` on **Server UUID** and sign in with your Main Panel Admin credentials — `install-node.sh` registers the node over HTTPS automatically and activates `ainguard-agent.service`. *(Alternatively, provision the node in **Monitored Nodes → Register Node** and paste the UUID + `agk_...` token.)*
+3. Verify live telemetry in the dashboard (`sudo systemctl status ainguard-agent`), or remove the agent anytime via `sudo bash install-node.sh --uninstall`.
 
 ## Option C — Manual Docker Compose Setup
 
@@ -256,6 +258,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | System architecture, TimescaleDB schema & outage pipeline |
 | [`docs/SECURITY.md`](./docs/SECURITY.md) | Security-by-design controls & Zero-Log guarantees |
 | [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md) | Linux & PasarGuard monitoring agent deployment reference |
+| [`docs/AI-Network-Guardian-Guide-FA.pdf`](./docs/AI-Network-Guardian-Guide-FA.pdf) | Comprehensive Persian system architecture & operational guide (PDF) |
 | [`GEMINI.md`](./GEMINI.md) | Master engineering constitution |
 | [`README-fa.md`](./README-fa.md) | مستندات کامل فارسی (Persian README) |
 

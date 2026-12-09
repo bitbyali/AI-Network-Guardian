@@ -83,7 +83,8 @@
 - **استریم زنده SSE:** نمایش لحظه‌ای مصرف منابع و ترافیک سرورها از طریق Redis Pub/Sub و پراکسی بدون بافر Nginx (`/api/v1/stream/events`).
 - **تحلیل سری زمانی ۳۰ روزه با TimescaleDB:** نمودارهای چندبازه (`۱۵ دقیقه` تا **`۳۰ روز`** با دقت‌های `10s`, `1m`, `5m`, `1h`, `6h`, `1d`) برای پردازنده، رم، دیسک و شبکه، محاسبه میانگین ترافیک ساعتی، روزانه و ۳۰ روزه هر نود، فشرده‌سازی خودکار ۷روزه و **نگهداری کامل ۳۰روزه داده‌ها** روی سرور اصلی.
 - **ثبت خودکار قطعی‌ها و بیشینه مصرف منابع:** پایشگر پس‌زمینه (Heartbeat Watchdog) به‌صورت خودکار بازه‌های آفلاین شدن سرورها (`server_outage_windows`) و بیشترین مصرف ثبت‌شده هر سرور (`server_resource_max`) را به همراه زمان عبور از آستانه (`۹۰٪` پردازنده/حافظه/دیسک و جهش `۱.۵ برابری` ترافیک شبکه نسبت به میانگین ۶۰ دقیقه) ثبت می‌کند.
-- **خروجی استاندارد برای ربات تلگرام:** مسیرهای اختصاصی JSON (`/api/v1/reports/telegram/*`) و کپی یک‌کلیکی خروجی ساختاریافته در صفحه گزارش‌ها.
+- **مرکز گزارش‌گیری تحلیلی و خروجی‌های چندفرمتی:** فیلتر بازه زمانی (`۱ ساعت` تا `۳۰ روز`) و سرور، خلاصه وضعیت به زبان ساده، محاسبه درصد پایداری (**SLA Uptime %**) و کل حجم ترافیک دانلود/آپلود (`GB`/`TB`)، نمودارهای مقایسه‌ای سرورها، خروجی اکسل ۴ برگی راست‌به‌چپ (**`.xlsx`**)، فایل **CSV فارسی (با BOM)**، نسخه چاپی **PDF** و گزارش دوحالته تلگرام (**متن مدیریتی خوانا + JSON ربات**).
+- **مصرف بهینه و فوق‌سبک منابع:** تیونینگ کامل PostgreSQL/TimescaleDB، Redis، کانکشن‌پول SQLAlchemy و ایجنت که کل استک ۵ کانتینری پنل را با حدود **`123 MiB` رم** و کمتر از `1.5%` پردازنده اجرا می‌کند.
 
 **🌐 رابط کاربری دوزبانه و نصب تعاملی یک‌خطی**
 - **پشتیبانی بومی فارسی و انگلیسی:** رابط Dark-Luxury با فونت `Vazirmatn`، چیدمان کامل `RTL`/`LTR`، تقویم شمسی جلالی و منوی واکنش‌گرای دسکتاپ و موبایل.
@@ -137,7 +138,7 @@ ai-network-guardian/
 │   │   ├── components/         # AppShell, MobileDrawer, TopBar, LuxuryCard, SecretVaultModal, نمودارهای RTL-safe
 │   │   ├── hooks/              # هوک‌های احراز هویت کوکی، جریان زنده SSE و کوئری‌های سرور/گزارش
 │   │   ├── i18n/               # فایل‌های ترجمه en.json و fa.json و فرمت‌کننده‌های تاریخ شمسی و پهنای باند
-│   │   ├── lib/                # کلاینت امن API، مدیریت جهت RTL/LTR و تایپ‌های TypeScript
+│   │   ├── lib/                # کلاینت امن API، موتور خروجی اکسل/CSV/تلگرام، مدیریت جهت RTL/LTR و تایپ‌ها
 │   │   └── pages/              # LoginPage, OverviewPage, ServersPage, ServerDetailsPage, ReportsPage, SettingsPage
 │   ├── Dockerfile
 │   └── package.json
@@ -172,6 +173,7 @@ ai-network-guardian/
 | `GET /api/v1/servers/fleet/metrics` | سری زمانی تجمیعی کل ناوگان (تا ۳۰ روز) | نقش‌های `admin`, `operator`, `viewer` |
 | `GET /api/v1/servers/{server_id}/metrics` | داده‌های سری زمانی هر سرور (`10s` تا `1d` برای ۳۰ روز) | نقش‌های `admin`, `operator`, `viewer` |
 | `POST /api/v1/ingest/metrics` | دریافت تله‌متری امضاشده از ایجنت (`202 Accepted`) | امضای `HMAC-SHA256` ایجنت |
+| `GET /api/v1/reports/summary` | گزارش تحلیلی SLA، حجم ترافیک، بار منابع و قطعی‌ها به تفکیک بازه و سرور (تا ۳۰ روز) | نقش‌های `admin`, `operator`, `viewer` |
 | `GET /api/v1/reports/outages` | فهرست بازه‌های قطعی ثبت‌شده سرورها | نقش‌های `admin`, `operator`, `viewer` |
 | `GET /api/v1/reports/resource-maxima` | بیشینه مصرف CPU، RAM، دیسک و ترافیک شبکه | نقش‌های `admin`, `operator`, `viewer` |
 | `GET /api/v1/reports/telegram/fleet-health` | گزارش جامع سلامت ناوگان برای ربات تلگرام | نقش‌های `admin`, `operator`, `viewer` |
@@ -187,9 +189,9 @@ ai-network-guardian/
 |------|---------------|---------------|
 | ورود | `LoginPage.tsx` | احراز هویت امن اپراتور، تغییر آنی زبان فارسی/انگلیسی |
 | نمای کلی فرماندهی | `OverviewPage.tsx` | آمار آنلاین بودن ناوگان، پهنای باند کل، نمودار و فید زنده SSE |
-| سرورهای تحت پایش | `ServersPage.tsx` | کارت‌های متریک هر سرور (CPU/RAM/Disk و ترافیک لحظه‌ای/ساعتی/روزانه)، ثبت نود و چرخش کلید |
-| جزئیات سرور | `ServerDetailsPage.tsx` | نمودارهای تاریخی چندبازه مصرف منابع و ترافیک شبکه، سرویس‌های مجاز `systemd` |
-| گزارش‌ها | `ReportsPage.tsx` | جدول بازه‌های قطعی، کارت‌های بیشینه منابع و عبور از آستانه، کپی خروجی JSON تلگرام |
+| سرورهای تحت پایش | `ServersPage.tsx` | کارت‌های متریک هر سرور (CPU/RAM/Disk و ترافیک لحظه‌ای/ساعتی/روزانه/۳۰روزه)، ثبت نود، چرخش کلید و حذف سرور |
+| جزئیات سرور | `ServerDetailsPage.tsx` | نمودارهای تاریخی چندبازه (`۱۵ دقیقه` تا `۳۰ روز`) مصرف منابع و ترافیک شبکه، سرویس‌های مجاز `systemd` |
+| گزارش‌ها | `ReportsPage.tsx` | فیلتر بازه/سرور، خلاصه وضعیت به زبان ساده، آپتایم SLA، حجم ترافیک، نمودار مقایسه سرورها و خروجی اکسل (`.xlsx`)، CSV، PDF و تلگرام |
 | تنظیمات امنیتی | `SettingsPage.tsx` | پروفایل نقش اپراتور، پیش‌نمایش تاریخ شمسی جلالی و وضعیت الزامات امنیتی |
 
 ---
@@ -219,7 +221,7 @@ curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/s
 curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/scripts/install-node.sh -o install-node.sh && sudo bash install-node.sh
 ```
 
-کافی است در پنل اصلی از بخش **سرورهای تحت پایش ← ثبت سرور جدید**، شناسه `UUID` و توکن یک‌بارمصرف `agk_...` را دریافت کرده و در مراحل نصب وارد کنید.
+آدرس پنل اصلی (`https://your-panel-domain.com`) را وارد کنید؛ در مرحله `Server UUID` می‌توانید فقط کلید **`Enter`** را بزنید و با نام کاربری و رمز ادمین پنل، نود را کاملاً خودکار ثبت و فعال نمایید (یا از بخش **سرورهای تحت پایش ← ثبت سرور جدید** مقادیر `UUID` و توکن `agk_...` را کپی کنید). برای حذف کامل ایجنت روی نود نیز دستور `sudo bash install-node.sh --uninstall` در دسترس است.
 
 ---
 
@@ -238,6 +240,7 @@ curl -fsSL https://raw.githubusercontent.com/bitbyali/AI-Network-Guardian/main/s
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | معماری سیستم، ساختار TimescaleDB و پایپ‌لاین گزارش قطعی |
 | [`docs/SECURITY.md`](./docs/SECURITY.md) | کنترل‌های امنیتی Security-by-Design و تضمین Zero-Log |
 | [`docs/AGENT_DEPLOYMENT.md`](./docs/AGENT_DEPLOYMENT.md) | راهنمای کامل استقرار ایجنت روی سرورهای لینوکس و PasarGuard |
+| [`docs/AI-Network-Guardian-Guide-FA.pdf`](./docs/AI-Network-Guardian-Guide-FA.pdf) | مستند جامع معماری، امنیت و راهنمای کارکرد سامانه (نسخه PDF فارسی) |
 | [`GEMINI.md`](./GEMINI.md) | منشور مهندسی پروژه |
 | [`README.md`](./README.md) | مستندات انگلیسی (English README) |
 
